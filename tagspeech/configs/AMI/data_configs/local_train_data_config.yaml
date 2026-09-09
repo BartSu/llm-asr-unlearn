@@ -1,0 +1,8 @@
+# AMI train, utterance-group segmented, SDM. Local paths.
+# 26760 cuts / 65.00 h / 133 meetings / 152 speakers.
+# Speakers here are disjoint from the 16 in the test partition, so evaluating a
+# suppression gate on test measures zero-shot generalisation to unseen
+# protected speakers.
+- name: ami-train-utterance-group
+  manifest: ${TAGSPEECH_DATA}/ami/manifests/ami-sdm_train_multiASR.jsonl.gz
+  hours: 65

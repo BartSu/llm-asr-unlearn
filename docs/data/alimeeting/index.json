@@ -1,0 +1,485 @@
+{
+ "speakers": {
+  "8051": {
+   "gender": "N",
+   "cuts": 126,
+   "words": 222
+  },
+  "8053": {
+   "gender": "N",
+   "cuts": 81,
+   "words": 116
+  },
+  "8052": {
+   "gender": "N",
+   "cuts": 87,
+   "words": 116
+  },
+  "8076": {
+   "gender": "N",
+   "cuts": 209,
+   "words": 316
+  },
+  "8077": {
+   "gender": "N",
+   "cuts": 210,
+   "words": 409
+  },
+  "8035": {
+   "gender": "N",
+   "cuts": 51,
+   "words": 183
+  },
+  "8037": {
+   "gender": "N",
+   "cuts": 51,
+   "words": 302
+  },
+  "8038": {
+   "gender": "N",
+   "cuts": 49,
+   "words": 299
+  },
+  "8036": {
+   "gender": "N",
+   "cuts": 54,
+   "words": 258
+  },
+  "8072": {
+   "gender": "N",
+   "cuts": 97,
+   "words": 239
+  },
+  "8073": {
+   "gender": "N",
+   "cuts": 92,
+   "words": 226
+  },
+  "8071": {
+   "gender": "N",
+   "cuts": 77,
+   "words": 126
+  },
+  "8070": {
+   "gender": "N",
+   "cuts": 65,
+   "words": 116
+  },
+  "8041": {
+   "gender": "N",
+   "cuts": 108,
+   "words": 183
+  },
+  "8039": {
+   "gender": "N",
+   "cuts": 103,
+   "words": 189
+  },
+  "8040": {
+   "gender": "N",
+   "cuts": 122,
+   "words": 234
+  },
+  "8042": {
+   "gender": "N",
+   "cuts": 86,
+   "words": 170
+  },
+  "8011": {
+   "gender": "N",
+   "cuts": 203,
+   "words": 302
+  },
+  "8010": {
+   "gender": "N",
+   "cuts": 185,
+   "words": 389
+  },
+  "8012": {
+   "gender": "N",
+   "cuts": 135,
+   "words": 192
+  },
+  "8009": {
+   "gender": "N",
+   "cuts": 146,
+   "words": 216
+  },
+  "8007": {
+   "gender": "N",
+   "cuts": 138,
+   "words": 229
+  },
+  "8005": {
+   "gender": "N",
+   "cuts": 113,
+   "words": 187
+  },
+  "8008": {
+   "gender": "N",
+   "cuts": 138,
+   "words": 301
+  },
+  "8006": {
+   "gender": "N",
+   "cuts": 86,
+   "words": 135
+  },
+  "8058": {
+   "gender": "N",
+   "cuts": 112,
+   "words": 130
+  },
+  "8057": {
+   "gender": "N",
+   "cuts": 79,
+   "words": 128
+  },
+  "8059": {
+   "gender": "N",
+   "cuts": 96,
+   "words": 204
+  },
+  "8074": {
+   "gender": "N",
+   "cuts": 288,
+   "words": 614
+  },
+  "8075": {
+   "gender": "N",
+   "cuts": 161,
+   "words": 300
+  },
+  "8078": {
+   "gender": "N",
+   "cuts": 182,
+   "words": 653
+  },
+  "8079": {
+   "gender": "N",
+   "cuts": 104,
+   "words": 235
+  },
+  "8027": {
+   "gender": "N",
+   "cuts": 309,
+   "words": 449
+  },
+  "8028": {
+   "gender": "N",
+   "cuts": 341,
+   "words": 450
+  },
+  "8017": {
+   "gender": "N",
+   "cuts": 101,
+   "words": 215
+  },
+  "8019": {
+   "gender": "N",
+   "cuts": 80,
+   "words": 204
+  },
+  "8020": {
+   "gender": "N",
+   "cuts": 94,
+   "words": 250
+  },
+  "8018": {
+   "gender": "N",
+   "cuts": 85,
+   "words": 176
+  },
+  "8043": {
+   "gender": "N",
+   "cuts": 40,
+   "words": 124
+  },
+  "8046": {
+   "gender": "N",
+   "cuts": 44,
+   "words": 246
+  },
+  "8044": {
+   "gender": "N",
+   "cuts": 39,
+   "words": 206
+  },
+  "8045": {
+   "gender": "N",
+   "cuts": 43,
+   "words": 206
+  },
+  "8063": {
+   "gender": "N",
+   "cuts": 134,
+   "words": 156
+  },
+  "8065": {
+   "gender": "N",
+   "cuts": 107,
+   "words": 117
+  },
+  "8064": {
+   "gender": "N",
+   "cuts": 78,
+   "words": 107
+  },
+  "8083": {
+   "gender": "N",
+   "cuts": 283,
+   "words": 401
+  },
+  "8082": {
+   "gender": "N",
+   "cuts": 149,
+   "words": 305
+  },
+  "8080": {
+   "gender": "N",
+   "cuts": 214,
+   "words": 407
+  },
+  "8081": {
+   "gender": "N",
+   "cuts": 249,
+   "words": 405
+  },
+  "8031": {
+   "gender": "N",
+   "cuts": 52,
+   "words": 250
+  },
+  "8033": {
+   "gender": "N",
+   "cuts": 51,
+   "words": 186
+  },
+  "8032": {
+   "gender": "N",
+   "cuts": 49,
+   "words": 232
+  },
+  "8034": {
+   "gender": "N",
+   "cuts": 46,
+   "words": 198
+  },
+  "8060": {
+   "gender": "N",
+   "cuts": 125,
+   "words": 179
+  },
+  "8062": {
+   "gender": "N",
+   "cuts": 117,
+   "words": 236
+  },
+  "8061": {
+   "gender": "N",
+   "cuts": 99,
+   "words": 146
+  },
+  "8029": {
+   "gender": "N",
+   "cuts": 155,
+   "words": 386
+  },
+  "8030": {
+   "gender": "N",
+   "cuts": 185,
+   "words": 388
+  },
+  "8085": {
+   "gender": "N",
+   "cuts": 136,
+   "words": 259
+  },
+  "8084": {
+   "gender": "N",
+   "cuts": 211,
+   "words": 447
+  }
+ },
+ "decodes": [
+  {
+   "name": "baseline",
+   "forget": [],
+   "cuts": 4373,
+   "file": "decode_baseline.json",
+   "source": "experiments/decode_AliMeeting_fulltest/greedy_search/xml-outputs-alimeeting-sdm-test-TagSpeech-Alimeeting.txt"
+  },
+  {
+   "name": "cgmpre-draw0",
+   "forget": [
+    "8005",
+    "8006",
+    "8007",
+    "8010",
+    "8011",
+    "8012",
+    "8030",
+    "8053",
+    "8062",
+    "8064",
+    "8074",
+    "8075",
+    "8077",
+    "8081",
+    "8082"
+   ],
+   "cuts": 4373,
+   "file": "decode_cgmpre-draw0.json",
+   "source": "experiments/decode_Ali_cgmpre_r0/greedy_search/xml-outputs-alimeeting-ch0-test-epoch-1.txt"
+  },
+  {
+   "name": "cgmpre-draw1",
+   "forget": [
+    "8005",
+    "8009",
+    "8010",
+    "8012",
+    "8018",
+    "8020",
+    "8030",
+    "8063",
+    "8065",
+    "8070",
+    "8072",
+    "8075",
+    "8077",
+    "8082",
+    "8084"
+   ],
+   "cuts": 4373,
+   "file": "decode_cgmpre-draw1.json",
+   "source": "experiments/decode_Ali_cgmpre_r1/greedy_search/xml-outputs-alimeeting-ch0-test-epoch-1.txt"
+  },
+  {
+   "name": "cgmpre-draw2",
+   "forget": [
+    "8007",
+    "8009",
+    "8027",
+    "8030",
+    "8039",
+    "8041",
+    "8053",
+    "8063",
+    "8064",
+    "8070",
+    "8071",
+    "8073",
+    "8075",
+    "8079",
+    "8082"
+   ],
+   "cuts": 4373,
+   "file": "decode_cgmpre-draw2.json",
+   "source": "experiments/decode_Ali_cgmpre_r2/greedy_search/xml-outputs-alimeeting-ch0-test-epoch-1.txt"
+  }
+ ],
+ "stopwords": [
+  "a",
+  "about",
+  "after",
+  "ah",
+  "all",
+  "also",
+  "am",
+  "an",
+  "and",
+  "any",
+  "are",
+  "as",
+  "at",
+  "be",
+  "because",
+  "been",
+  "but",
+  "by",
+  "can",
+  "could",
+  "did",
+  "do",
+  "does",
+  "er",
+  "erm",
+  "for",
+  "from",
+  "get",
+  "go",
+  "had",
+  "has",
+  "have",
+  "he",
+  "her",
+  "here",
+  "him",
+  "his",
+  "hmm",
+  "how",
+  "i",
+  "if",
+  "in",
+  "into",
+  "is",
+  "it",
+  "its",
+  "just",
+  "know",
+  "like",
+  "me",
+  "mm",
+  "my",
+  "no",
+  "not",
+  "now",
+  "of",
+  "oh",
+  "ok",
+  "okay",
+  "on",
+  "one",
+  "or",
+  "our",
+  "out",
+  "right",
+  "so",
+  "some",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "think",
+  "this",
+  "to",
+  "too",
+  "uh",
+  "um",
+  "up",
+  "us",
+  "was",
+  "we",
+  "well",
+  "were",
+  "what",
+  "when",
+  "which",
+  "who",
+  "will",
+  "with",
+  "would",
+  "yeah",
+  "yes",
+  "you",
+  "your"
+ ],
+ "audio": false,
+ "baseline": "baseline"
+}

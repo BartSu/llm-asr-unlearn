@@ -1,0 +1,14 @@
+[
+ {
+  "id": "alimeeting",
+  "label": "AliMeeting far ch0 test",
+  "cuts": 4373,
+  "decodes": 4
+ },
+ {
+  "id": "ami",
+  "label": "AMI SDM test",
+  "cuts": 2607,
+  "decodes": 4
+ }
+]

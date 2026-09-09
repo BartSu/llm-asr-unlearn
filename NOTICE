@@ -1,0 +1,64 @@
+CGM: Target-Speaker Unlearning for End-to-End Multi-Speaker ASR
+
+Copyright (c) 2026 Bo Su
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+-------------------------------------------------------------------------------
+
+This product includes or adapts components from the following projects:
+
+1) Auden (https://github.com/AudenAI/Auden)
+   - License: Apache License 2.0
+   - Copyright (c) 2025 AudenAI
+   - src/auden/ is vendored verbatim; this work changes nothing in it.
+   - tagspeech/ extends Auden's examples/tagspeech recipe. Added by this work:
+     cgm.py, cgm_trainer.py, evaluate_unlearning.py, compare_gates.py,
+     make_gate_random_draws.py, summarize_gate_random.py, forget_speakers_demo.py,
+     scripts/build_enroll_bank.py, scripts/make_llm_dir.sh, the run_cgm_*.sh
+     drivers, configs/train_cgm_*.yaml with their data configs, DESIGN_CGM.md,
+     figs/, website/ and the published docs/ viewer. Modified from upstream:
+     model.py and model_config.py (TagSpeechForgetModel / TagSpeechCgmConfig),
+     train.py and decode.py (registration and gate injection), plus the
+     environment-variable path handling in data_module.py added for release.
+
+2) TagSpeech (https://arxiv.org/abs/2601.06896)
+   - Base model, released under Apache License 2.0 at
+     https://huggingface.co/AudenAI/TagSpeech-AMI and
+     https://huggingface.co/AudenAI/TagSpeech-Alimeeting
+   - Built on Qwen2.5-7B-Instruct (Apache License 2.0), which stays frozen here.
+
+3) Hugging Face Transformers (https://github.com/huggingface/transformers)
+   - License: Apache License 2.0
+   - Auden draws on the Auto* APIs and configuration patterns.
+
+4) k2-fsa/icefall (https://github.com/k2-fsa/icefall)
+   - License: Apache License 2.0
+   - Portions of ASR utilities, metrics, and Zipformer-related code are adapted.
+
+The above projects retain their respective copyrights.
+
+-------------------------------------------------------------------------------
+
+Corpus data
+
+docs/data/ reproduces transcript excerpts from the AMI Meeting Corpus and from
+AliMeeting so that the published viewer can show decodes against their
+references. No audio is redistributed. These excerpts remain governed by the
+licences of the corpora themselves:
+
+  - AMI Meeting Corpus (https://groups.inf.ed.ac.uk/ami/corpus/), CC BY 4.0
+  - AliMeeting / M2MeT (https://www.openslr.org/119/), released by Alibaba
+    Group under its own terms for academic research
+
+Neither corpus's audio is included in, or downloadable from, this repository.

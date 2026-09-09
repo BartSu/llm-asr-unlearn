@@ -1,0 +1,4 @@
+# Full AliMeeting test set (4585 utterance groups, 9.91 h, 60 speakers).
+# Same manifest that produced experiments/decode_AliMeeting_fulltest.
+- name: alimeeting-ch0-test
+  manifest: ${TAGSPEECH_DATA}/alimeeting/manifests/alimeeting-ch0_test_multiASR.jsonl.gz

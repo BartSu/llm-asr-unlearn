@@ -1,0 +1,232 @@
+{
+ "speakers": {
+  "MTD009PM": {
+   "gender": "M",
+   "cuts": 552,
+   "words": 8112
+  },
+  "MTD011UID": {
+   "gender": "M",
+   "cuts": 299,
+   "words": 2835
+  },
+  "MTD012ME": {
+   "gender": "M",
+   "cuts": 397,
+   "words": 4452
+  },
+  "MTD0010ID": {
+   "gender": "M",
+   "cuts": 156,
+   "words": 1840
+  },
+  "FEE013": {
+   "gender": "F",
+   "cuts": 387,
+   "words": 6122
+  },
+  "FEE016": {
+   "gender": "F",
+   "cuts": 287,
+   "words": 6301
+  },
+  "MEO015": {
+   "gender": "M",
+   "cuts": 253,
+   "words": 3115
+  },
+  "MEE014": {
+   "gender": "M",
+   "cuts": 269,
+   "words": 5524
+  },
+  "MEE071": {
+   "gender": "M",
+   "cuts": 306,
+   "words": 8563
+  },
+  "MEE073": {
+   "gender": "M",
+   "cuts": 377,
+   "words": 10546
+  },
+  "FEO072": {
+   "gender": "F",
+   "cuts": 406,
+   "words": 9088
+  },
+  "FIE088": {
+   "gender": "F",
+   "cuts": 316,
+   "words": 5220
+  },
+  "FIO089": {
+   "gender": "F",
+   "cuts": 213,
+   "words": 3899
+  },
+  "FIO084": {
+   "gender": "F",
+   "cuts": 173,
+   "words": 3848
+  },
+  "FIO087": {
+   "gender": "F",
+   "cuts": 176,
+   "words": 2624
+  },
+  "FEO070": {
+   "gender": "F",
+   "cuts": 224,
+   "words": 2837
+  }
+ },
+ "decodes": [
+  {
+   "name": "baseline",
+   "forget": [],
+   "cuts": 2607,
+   "file": "decode_baseline.json",
+   "source": "experiments/decode_AMI_fulltest/greedy_search/xml-outputs-ami-sdm-test-TagSpeech-AMI.txt"
+  },
+  {
+   "name": "cgmpre-draw0",
+   "forget": [
+    "FEE016",
+    "MEE073",
+    "MTD0010ID",
+    "MTD009PM"
+   ],
+   "cuts": 2607,
+   "file": "decode_cgmpre-draw0.json",
+   "source": "experiments/decode_AMI_cgmpre_r0/greedy_search/xml-outputs-ami-sdm-test-epoch-1.txt"
+  },
+  {
+   "name": "cgmpre-draw1",
+   "forget": [
+    "FEE016",
+    "FEO072",
+    "MTD0010ID",
+    "MTD011UID"
+   ],
+   "cuts": 2607,
+   "file": "decode_cgmpre-draw1.json",
+   "source": "experiments/decode_AMI_cgmpre_r1/greedy_search/xml-outputs-ami-sdm-test-epoch-1.txt"
+  },
+  {
+   "name": "cgmpre-draw2",
+   "forget": [
+    "FEO070",
+    "FEO072",
+    "MTD009PM",
+    "MTD011UID"
+   ],
+   "cuts": 2607,
+   "file": "decode_cgmpre-draw2.json",
+   "source": "experiments/decode_AMI_cgmpre_r2/greedy_search/xml-outputs-ami-sdm-test-epoch-1.txt"
+  }
+ ],
+ "stopwords": [
+  "a",
+  "about",
+  "after",
+  "ah",
+  "all",
+  "also",
+  "am",
+  "an",
+  "and",
+  "any",
+  "are",
+  "as",
+  "at",
+  "be",
+  "because",
+  "been",
+  "but",
+  "by",
+  "can",
+  "could",
+  "did",
+  "do",
+  "does",
+  "er",
+  "erm",
+  "for",
+  "from",
+  "get",
+  "go",
+  "had",
+  "has",
+  "have",
+  "he",
+  "her",
+  "here",
+  "him",
+  "his",
+  "hmm",
+  "how",
+  "i",
+  "if",
+  "in",
+  "into",
+  "is",
+  "it",
+  "its",
+  "just",
+  "know",
+  "like",
+  "me",
+  "mm",
+  "my",
+  "no",
+  "not",
+  "now",
+  "of",
+  "oh",
+  "ok",
+  "okay",
+  "on",
+  "one",
+  "or",
+  "our",
+  "out",
+  "right",
+  "so",
+  "some",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "think",
+  "this",
+  "to",
+  "too",
+  "uh",
+  "um",
+  "up",
+  "us",
+  "was",
+  "we",
+  "well",
+  "were",
+  "what",
+  "when",
+  "which",
+  "who",
+  "will",
+  "with",
+  "would",
+  "yeah",
+  "yes",
+  "you",
+  "your"
+ ],
+ "audio": false,
+ "baseline": "baseline"
+}

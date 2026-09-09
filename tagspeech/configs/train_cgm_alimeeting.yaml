@@ -1,0 +1,118 @@
+# Train ONLY the Conditional Gate Module (CGM) on AliMeeting, on top of the
+# released TagSpeech-Alimeeting checkpoint. Both encoders, both projectors and
+# the LLM stay frozen, so with the gate closed the model is bit-for-bit the
+# published one and the retain-side numbers stay comparable to the reproduced
+# baseline (experiments/decode_AliMeeting_fulltest).
+#
+# Counterpart of configs/train_cgm_ami.yaml: same recipe, different backbone and
+# language (Mandarin). Train speakers (452) are disjoint from the 60 test
+# speakers, so test results measure zero-shot forgetting of unseen speakers.
+exp_dir: experiments/train_cgm_AliMeeting
+hydra:
+  run:
+    dir: ${exp_dir}/logs/${now:%Y-%m-%d}/${now:%H-%M-%S}
+
+model:
+  model_type: tagspeech-cgm
+
+  audio_encoder:
+    model_type: zipformer
+    pretrained_model: ${oc.env:TAGSPEECH_MODELS}/TagSpeech-Alimeeting/audio_encoder
+    frozen: True
+
+  voice_encoder:
+    model_type: zipformer
+    pretrained_model: ${oc.env:TAGSPEECH_MODELS}/TagSpeech-Alimeeting/voice_encoder
+    frozen: True
+
+  llm:
+    model_type: qwen2
+    pretrained_model: ${oc.env:TAGSPEECH_MODELS}/TagSpeech-Alimeeting-llm
+    use_flash_attn: False
+    frozen: True
+
+  audio_token: <|AUDIO|>
+  tag_audio_boundary: False
+  # Released projectors: the gate is trained against the exact base model we
+  # measured, not a re-trained one.
+  pretrained_adapter: ${oc.env:TAGSPEECH_MODELS}/TagSpeech-Alimeeting/projectors.pt
+  pretrained_semantic_adapter: null
+  pretrained_voice_adapter: null
+  max_length: 800
+
+  semantic_projector_ds_rate: 4
+  voice_projector_ds_rate: 4
+
+  semantic_anchor_interval: 8
+  voice_anchor_interval: 8
+  insert_anchors_at_ends: True
+  digit_embedding_path: ${oc.env:TAGSPEECH_MODELS}/TagSpeech-Alimeeting/digit_embeddings.pt
+
+  # CGM: Linear -> ReLU -> Linear over [v; e; v*e; cos(v,e)], zero-init output
+  # layer with bias -4 so step 0 is the unmodified base model.
+  cgm_hidden_dim: 256
+  perturb_mode: zero
+
+  exclude_from_checkpoint:
+    - audio_encoder
+    - voice_encoder
+    - llm
+
+trainer:
+  cgm:
+    # Precomputed from isolated AliMeeting train speech (scripts/build_enroll_bank.py).
+    enroll_bank: ${oc.env:TAGSPEECH_MODELS}/enroll_bank_ali_train.pt
+    # Half the samples designate no protected speaker. Those teach the gate to
+    # stay closed, which is what protects the retain side.
+    forget_prob: 0.5
+    num_pos_enrollments: 2
+    gate_loss_weight: 1.0
+    ce_loss_weight: 1.0
+
+  optimizer:
+    type: "adam"
+    lr: 0.0002
+  scheduler:
+    type: "eden"
+    lr_epochs: 3.5
+    lr_batches: 7500
+    warmup_batches: 500
+    lr_steps_per_epoch: 0
+  num_epochs: 1
+  start_epoch: 1
+  # Same budget as the AMI run so the two are comparable.
+  num_steps: 8000
+  start_batch: 0
+  keep_last_k: 100
+  use_averaged_model: True
+  log_interval: 50
+  average_period: 200
+  reset_interval: 200
+  valid_interval: 1000
+  save_every_n: 1000
+  use_fp16: True
+  tensorboard: True
+
+data:
+  train_data_config: configs/AliMeeting/data_configs/local_train_data_config.yaml
+  valid_data_config: configs/AliMeeting/data_configs/local_valid_data_config.yaml
+  on_the_fly_feats: True
+  feature: fbank
+  sampling_rate: 16000
+  use_infinite_dataset: True
+  data_augmentation:
+    enable_spec_aug: True
+    enable_musan: False
+    musan:
+    enable_speed_perturb: False
+  sampler:
+    type: bucketing_sampler
+    num_buckets: 30
+    max_duration: 55
+    shuffle: True
+    drop_last: True
+  text_normalization: True
+  pad_to_30s: False
+  num_workers: 4
+
+prompt_file: configs/prompt.yaml

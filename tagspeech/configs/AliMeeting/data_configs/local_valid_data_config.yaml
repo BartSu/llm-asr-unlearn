@@ -1,0 +1,4 @@
+# AliMeeting eval (dev), utterance-group segmented, SDM. Local paths.
+# 1703 cuts / 3.88 h / 25 speakers.
+- name: alimeeting-valid-utterance-group
+  manifest: ${TAGSPEECH_DATA}/alimeeting/manifests/alimeeting-ch0_eval_multiASR.jsonl.gz

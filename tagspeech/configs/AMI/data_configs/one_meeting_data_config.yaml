@@ -1,0 +1,3 @@
+# Single AMI test meeting (EN2002c) — smoke test before the full test set.
+- name: ami-EN2002c
+  manifest: ${TAGSPEECH_DATA}/ami/manifests/ami-sdm_EN2002c_multiASR.jsonl.gz

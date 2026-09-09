@@ -1,0 +1,4 @@
+# AMI dev, utterance-group segmented, SDM. Local paths.
+# 3887 cuts / 7.59 h / 18 meetings / 21 speakers.
+- name: ami-valid-utterance-group
+  manifest: ${TAGSPEECH_DATA}/ami/manifests/ami-sdm_dev_multiASR.jsonl.gz

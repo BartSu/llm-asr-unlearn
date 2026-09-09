@@ -1,0 +1,7 @@
+# AliMeeting train, utterance-group segmented, SDM (= far ch0). Local paths.
+# 38338 cuts / 103.44 h / 452 speakers.
+# Speakers here are disjoint from the 60 in the test partition, so evaluating the
+# gate on test measures zero-shot generalisation to unseen protected speakers.
+- name: alimeeting-train-utterance-group
+  manifest: ${TAGSPEECH_DATA}/alimeeting/manifests/alimeeting-ch0_train_multiASR.jsonl.gz
+  hours: 103
