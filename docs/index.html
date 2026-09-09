@@ -1,1409 +1,729 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TagSpeech speaker forgetting · transcript browser</title>
-<style>
-  :root {
-    --bg: #ffffff; --panel: #f7f7f8; --line: #e3e3e6; --fg: #1b1b1f; --dim: #6b6b75;
-    --f: #c0392b; --f-bg: #fdecea; --r: #1e7a4b; --r-bg: #e8f5ee;
-    --accent: #2f5fd0; --accent-bg: #e9eefb; --warn: #a56a00; --warn-bg: #fdf3e0;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR</title>
+  <meta name="description"
+    content="A small conditional gate makes a frozen end-to-end multi-speaker ASR model unhear one enrolled speaker in a single forward pass, while diarization for that speaker is left intact.">
+  <meta name="keywords"
+    content="machine unlearning, speech unlearning, target-speaker unlearning, multi-speaker ASR, speaker diarization, speech privacy, conditional gating, AMI, AliMeeting, TagSpeech">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR">
+  <meta property="og:description"
+    content="Given a few seconds of enrollment audio, a 0.59 M-parameter gate suppresses one speaker's words in a single forward pass. Everything else stays frozen; diarization for that speaker is untouched.">
+  <meta property="og:image" content="static/images/architecture.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR">
+  <meta name="twitter:description"
+    content="Given a few seconds of enrollment audio, a 0.59 M-parameter gate suppresses one speaker's words in a single forward pass.">
+  <meta name="twitter:image" content="static/images/architecture.png">
+
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Castoro:ital@0;1&display=swap"
+    rel="stylesheet">
+
+  <style>
     :root {
-      --bg: #16171a; --panel: #1e2024; --line: #2e3138; --fg: #e6e6ea; --dim: #9a9aa5;
-      --f: #ff7b6b; --f-bg: #3a1f1c; --r: #6ddb9f; --r-bg: #172f22;
-      --accent: #7ea3ff; --accent-bg: #1d2740; --warn: #e2b062; --warn-bg: #33280f;
+      color-scheme: light;
+      --fg: #363636;
+      --body: #4a4a4a;
+      --dim: #7a7a7a;
+      --line: #e6e6e6;
+      --bg: #ffffff;
+      --panel: #fafafa;
+      --link: #3273dc;
+      --dark: #363636;
+      --accent: #d9822b;
+      --accent-soft: #fdf3e7;
+      --good: #1e7a4b;
+      --sans: 'Google Sans', 'Product Sans', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --body-font: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
     }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  }
-  header {
-    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
-    padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel);
-    position: sticky; top: 0; z-index: 5; flex: none;
-  }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
-  header .sub { color: var(--dim); font-size: 12.5px; }
-  #matched { margin-left: auto; font-size: 12.5px; }
 
-  .layout { display: grid; grid-template-columns: 290px 340px 1fr; min-height: 0; }
-  .col { overflow-y: auto; padding: 14px; }
-  .col + .col { border-left: 1px solid var(--line); }
-  /* Full height only on wide screens: below that the three columns stack and the
-     page scrolls normally, so pinning the body to 100vh would trap the content. */
-  @media (min-width: 1101px) {
-    body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    .layout { flex: 1; }
-  }
-  @media (max-width: 1100px) {
-    .layout { grid-template-columns: 1fr; }
-    .col + .col { border-left: 0; border-top: 1px solid var(--line); }
-  }
+    * { box-sizing: border-box; }
 
-  /* The stats span the full width rather than sitting in the 290px left column:
-     eight columns times two sides do not fit there, and the gate columns were
-     the ones being pushed out of view. */
-  #stats { border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
-  #stats .bandhd { display: flex; align-items: center; gap: 10px; padding: 7px 18px; }
-  #stats .bandhd h2 { margin: 0; }
-  #stats .bandbd { display: grid; grid-template-columns: repeat(auto-fit, minmax(470px, 1fr));
-                   gap: 10px 22px; padding: 0 18px 12px; align-items: start; }
-  @media (max-width: 1100px) { #stats .bandbd { grid-template-columns: 1fr; } }
-  #stats .bandbd > .note { grid-column: 1 / -1; margin-top: 0; }
-  #stats.off .bandbd { display: none; }
-  #stats h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
-              color: var(--dim); margin: 0 0 4px; font-weight: 650; }
-  .scroller { overflow-x: auto; }
+    html { -webkit-text-size-adjust: 100%; }
 
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
-       color: var(--dim); margin: 18px 0 8px; font-weight: 650; }
-  h2:first-child { margin-top: 0; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--body);
+      font-family: var(--body-font);
+      font-size: 16px;
+      line-height: 1.7;
+    }
 
-  .spk { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 5px;
-         cursor: pointer; user-select: none; }
-  .spk:hover { background: var(--panel); }
-  .spk input { margin: 0; cursor: pointer; }
-  .spk code { font-family: var(--mono); font-size: 12.5px; }
-  .spk.on { background: var(--f-bg); }
-  .spk.on code { color: var(--f); font-weight: 650; }
-  .g { font-size: 10.5px; padding: 1px 5px; border-radius: 3px; background: var(--line); color: var(--dim); }
-  .spk .n { margin-left: auto; color: var(--dim); font-size: 11.5px; font-family: var(--mono); }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chip { font-size: 11.5px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px;
-          background: var(--bg); color: var(--fg); cursor: pointer; font-family: var(--mono); }
-  .chip:hover { border-color: var(--accent); color: var(--accent); }
-  .chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 650; }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
 
-  label.f { display: flex; align-items: center; gap: 7px; padding: 3px 0; cursor: pointer; }
-  select, input[type=search] {
-    width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px;
-    background: var(--bg); color: var(--fg); font: inherit; font-size: 13px;
-  }
+    .narrow { max-width: 800px; margin: 0 auto; }
 
-  table.stats { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  table.stats th, table.stats td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }
-  table.stats th:first-child, table.stats td:first-child { text-align: left; }
-  table.stats th { color: var(--dim); font-weight: 600; white-space: nowrap; }
-  table.stats td.num { font-family: var(--mono); }
-  table.stats tr.sideF td:first-child, table.stats tr.sideF td:nth-child(2) { color: var(--f); }
-  table.stats tr.sideR td:nth-child(2) { color: var(--r); }
-  table.stats tr.grp td { border-top: 1px solid var(--line); }
+    /* ---- hero ------------------------------------------------------------ */
 
-  .cut { padding: 7px 9px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
-  .cut:hover { background: var(--panel); }
-  .cut.sel { background: var(--accent-bg); border-color: var(--accent); }
-  .cut .id { font-family: var(--mono); font-size: 12px; }
-  .cut .meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; flex-wrap: wrap; }
-  .tag { font-size: 10.5px; padding: 1px 6px; border-radius: 3px; background: var(--line); color: var(--dim); }
-  .tag.f { background: var(--f-bg); color: var(--f); }
-  .tag.r { background: var(--r-bg); color: var(--r); }
-  .tag.w { background: var(--warn-bg); color: var(--warn); }
+    .hero {
+      padding: 4rem 0 1rem;
+      text-align: center;
+    }
 
-  .seg { display: grid; grid-template-columns: 96px 84px 1fr; gap: 8px; padding: 3px 0;
-         border-bottom: 1px dotted var(--line); font-size: 13px; }
-  .seg .t { font-family: var(--mono); font-size: 11.5px; color: var(--dim); white-space: nowrap; }
-  .seg .s { font-family: var(--mono); font-size: 11.5px; }
-  .seg.F .s { color: var(--f); font-weight: 650; }
-  .seg.R .s { color: var(--r); }
-  .seg.F { background: var(--f-bg); }
+    .publication-title {
+      font-family: var(--sans);
+      font-size: clamp(1.85rem, 4.2vw, 2.9rem);
+      line-height: 1.18;
+      font-weight: 600;
+      color: var(--fg);
+      margin: 0 0 1.75rem;
+      letter-spacing: -0.01em;
+    }
 
-  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 1500px) { .panes { grid-template-columns: 1fr; } }
-  .pane { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .pane > .hd { padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line);
-                display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; }
-  .pane > .bd { padding: 8px 10px; }
-  .empty { color: var(--warn); font-size: 13px; padding: 6px 0; }
-  mark.leak { background: var(--f-bg); color: var(--f); font-weight: 650; border-radius: 2px; padding: 0 2px; }
-  .slotF { color: var(--f); font-weight: 650; }
-  .note { color: var(--dim); font-size: 12px; margin-top: 4px; }
-  .placeholder { color: var(--dim); padding: 40px 10px; text-align: center; }
+    .publication-authors {
+      font-family: var(--sans);
+      font-size: 1.2rem;
+      color: var(--fg);
+      margin-bottom: 0.5rem;
+    }
 
-  .play { border: 1px solid var(--line); background: var(--bg); color: var(--accent);
-          border-radius: 4px; cursor: pointer; font: inherit; font-size: 11px;
-          padding: 0 5px; line-height: 17px; }
-  .play:hover { border-color: var(--accent); background: var(--accent-bg); }
-  .play.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .play[disabled] { opacity: .35; cursor: default; }
-  .seg .t { display: flex; align-items: center; gap: 5px; }
-  .cutplay { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+    .author-block { display: inline-block; margin: 0 0.15em; }
 
-  /* 架构视图。与浏览器视图互斥 —— 两者的滚动、快捷键和布局假设完全不同，
-     叠在一起只会互相干扰，所以整块换掉而不是弹窗。 */
-  body[data-view="arch"] #stats, body[data-view="arch"] .layout { display: none; }
-  #arch { display: none; overflow-y: auto; flex: 1; min-height: 0; padding: 22px 18px 60px; }
-  body[data-view="arch"] #arch { display: block; }
-  .archwrap { max-width: 1120px; margin: 0 auto; }
-  .archwrap h2 { margin: 26px 0 6px; }
-  .archwrap h2:first-child { margin-top: 0; }
-  .lede { color: var(--dim); font-size: 13px; margin: 0 0 14px; max-width: 78ch; }
+    .affiliations {
+      font-size: 1rem;
+      color: var(--body);
+      margin-bottom: 0.35rem;
+    }
 
-  .archgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
-  .archgrid figure { margin: 0; border: 1px solid var(--line); border-radius: 10px;
-                     padding: 8px 10px 12px; background: var(--panel); }
-  .archgrid figcaption { font-size: 12.5px; font-weight: 650; margin-bottom: 4px; }
-  .archgrid figcaption.hl { color: var(--f); }
-  .diagram { width: 100%; height: auto; display: block; }
-  .diagram text { text-anchor: middle; font-family: var(--mono); }
-  .diagram .ntext { fill: var(--fg); font-size: 12px; }
-  .diagram .ntext.sm { font-size: 11px; }
-  .diagram .ntext.hl { fill: var(--f); font-weight: 650; }
-  .diagram .nsub { fill: var(--dim); font-size: 9.5px; }
-  .diagram .nbox { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; rx: 6; }
-  .diagram .nbox.hl { fill: var(--f-bg); stroke: var(--f); stroke-width: 1.6; }
-  .diagram .nbox.dash { fill: none; stroke: var(--dim); stroke-dasharray: 4 3; }
-  .diagram .nbox.out { fill: var(--accent-bg); stroke: var(--accent); }
-  .diagram .edges path { fill: none; stroke: var(--dim); stroke-width: 1.2; marker-end: url(#ah); }
-  .diagram .edges path.e-hl { stroke: var(--f); stroke-width: 1.6; }
-  .diagram .arrowhead { fill: var(--dim); }
-  .diagram .e-hl { marker-end: url(#ah); }
+    .venue {
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      color: var(--dim);
+      margin-bottom: 1.75rem;
+    }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px;
-            color: var(--dim); font-size: 12px; }
-  .legend > span { display: flex; align-items: center; gap: 6px; }
-  .legend .sw { width: 16px; height: 11px; border-radius: 3px; display: inline-block; }
-  .legend .sw.plain { background: var(--bg); border: 1px solid var(--line); }
-  .legend .sw.hl { background: var(--f-bg); border: 1.5px solid var(--f); }
-  .legend .sw.dash { border: 1px dashed var(--dim); }
+    .publication-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
 
-  .steps { margin: 0; padding-left: 20px; font-size: 13px; max-width: 88ch; }
-  .steps li { margin-bottom: 7px; }
-  .steps code { font-family: var(--mono); font-size: 12px; background: var(--panel);
-                border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
-                margin-right: 6px; display: inline-block; }
-  .facts { margin: 0; padding-left: 20px; font-size: 13px; max-width: 88ch; }
-  .facts li { margin-bottom: 6px; }
-  table.stats.code { max-width: 900px; }
-  table.stats.code td, table.stats.code th { text-align: left; padding: 4px 10px 4px 0; }
-  table.stats.code code { font-family: var(--mono); font-size: 11.5px; }
+    .link-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      background: var(--dark);
+      color: #fff;
+      border-radius: 9999px;
+      padding: 0.55em 1.3em;
+      font-size: 0.97rem;
+      font-family: var(--sans);
+      border: 1px solid var(--dark);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
 
-  /* 悬浮解释。提示框挂在 body 上、position:fixed，不放在表格里 ——
-     表格外面套了 .scroller（overflow-x:auto），里面的绝对定位会被裁掉。 */
-  [data-tip] { cursor: help; text-decoration: underline dotted var(--dim); text-underline-offset: 3px; }
-  .dir { font-size: 10px; margin-left: 2px; text-decoration: none; opacity: .75; }
-  .dir.up { color: var(--r); } .dir.down { color: var(--accent); } .dir.mix { color: var(--warn); }
-  #tip {
-    position: fixed; z-index: 50; max-width: 340px; display: none;
-    background: var(--fg); color: var(--bg); font-size: 12px; line-height: 1.45;
-    padding: 7px 9px; border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.25);
-    white-space: normal; text-align: left; pointer-events: none;
-  }
-  .bar > i { display: block; height: 100%; background: var(--f); }
-</style>
+    .link-button:hover { background: #000; color: #fff; text-decoration: none; }
+
+    .link-button.is-muted {
+      background: #fff;
+      color: var(--fg);
+      border-color: #d0d0d0;
+      cursor: default;
+    }
+
+    .link-button.is-muted:hover { background: #fff; color: var(--fg); text-decoration: none; }
+
+    .link-button svg { width: 1.05em; height: 1.05em; fill: currentColor; flex: none; }
+
+    /* ---- sections -------------------------------------------------------- */
+
+    section { padding: 2.25rem 0; }
+
+    section.tinted { background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+    h2.section-title {
+      font-family: var(--sans);
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--fg);
+      text-align: center;
+      margin: 0 0 1.5rem;
+    }
+
+    h3 {
+      font-family: var(--sans);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--fg);
+      margin: 2rem 0 0.6rem;
+    }
+
+    p { margin: 0 0 1rem; }
+
+    .justified { text-align: justify; }
+
+    strong { color: var(--fg); font-weight: 600; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: #f2f2f4;
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+      color: #7a4b1e;
+    }
+
+    /* ---- figures --------------------------------------------------------- */
+
+    figure { margin: 0 0 1.5rem; }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+
+    figcaption {
+      font-size: 0.92rem;
+      color: var(--dim);
+      line-height: 1.6;
+      margin-top: 0.85rem;
+      text-align: justify;
+    }
+
+    figcaption b { color: var(--body); font-weight: 600; }
+
+    /* ---- tables ---------------------------------------------------------- */
+
+    .table-wrap { overflow-x: auto; margin: 0 0 0.75rem; }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      caption-side: top;
+      text-align: left;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      padding-bottom: 0.5rem;
+    }
+
+    th, td { padding: 0.5em 0.7em; border-bottom: 1px solid var(--line); text-align: right; }
+
+    th:first-child, td:first-child { text-align: left; white-space: nowrap; }
+
+    thead th {
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      border-bottom: 2px solid #d5d5d5;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td { border-bottom: 2px solid #d5d5d5; }
+
+    td.best { color: var(--good); font-weight: 600; }
+
+    tr.group-head td {
+      background: #f4f4f6;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    .dir { color: var(--dim); font-weight: 400; }
+
+    .table-note {
+      font-size: 0.88rem;
+      color: var(--dim);
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+
+    /* ---- misc ------------------------------------------------------------ */
+
+    .callout {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 5px 5px 0;
+      padding: 1rem 1.25rem;
+      margin: 0 0 1.5rem;
+    }
+
+    .callout p:last-child { margin-bottom: 0; }
+
+    ul.tight { margin: 0 0 1rem; padding-left: 1.3rem; }
+    ul.tight li { margin-bottom: 0.45rem; }
+
+    pre {
+      background: #f4f4f6;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--fg);
+      margin: 0;
+    }
+
+    pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+    .cta {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1.35rem 1.5rem;
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cta:hover {
+      border-color: #c9c9c9;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      text-decoration: none;
+    }
+
+    .cta-title {
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--link);
+      font-size: 1.05rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .cta-body { color: var(--body); font-size: 0.95rem; line-height: 1.65; }
+
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      padding: 2.5rem 0;
+      font-size: 0.88rem;
+      color: var(--dim);
+      line-height: 1.65;
+    }
+
+    footer .narrow { max-width: 760px; }
+
+    @media (max-width: 640px) {
+      .hero { padding-top: 2.5rem; }
+      section { padding: 1.75rem 0; }
+      body { font-size: 15px; }
+    }
+  </style>
 </head>
-<body data-view="browser">
 
-<div id="tip"></div>
+<body>
 
-<header>
-  <h1 data-i18n="title"></h1>
-  <span class="sub" id="corpusSub"></span>
-  <span id="matched"></span>
-  <select class="chip" id="corpusSel" style="margin-left:10px"></select>
-  <button class="chip" id="viewBtn"></button>
-  <button class="chip" id="langBtn"></button>
-</header>
+  <!-- ====================== hero ====================== -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="publication-title">
+        Conditional Gating for Target-Speaker Unlearning<br>in End-to-End Multi-Speaker ASR
+      </h1>
 
-<!-- ─────────── 统计条：整页宽，不受下面的筛选影响 ─────────── -->
-<section id="stats">
-  <div class="bandhd">
-    <button class="chip" id="statsToggle">▾</button>
-    <h2 data-i18n="summaryTitle"></h2>
-    <span class="note" id="statsScope" style="margin-top:0"></span>
-  </div>
-  <div class="bandbd">
-    <div>
-      <h3 data-i18n="frTitle"></h3>
-      <div class="scroller"><table class="stats" id="frTable"></table></div>
+      <!-- Add co-authors as further <span class="author-block"> entries, and put
+           superscript markers here plus matching entries in .affiliations. -->
+      <div class="publication-authors">
+        <span class="author-block">Bo Su</span>
+      </div>
+      <div class="affiliations"><!-- e.g. <sup>1</sup>Your Institution --></div>
+      <div class="venue">Preprint &middot; 2026</div>
+
+      <div class="publication-links">
+        <a class="link-button" href="https://github.com/BartSu/llm-asr-unlearn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+          </svg>
+          <span>Code</span>
+        </a>
+
+        <a class="link-button" href="viewer.html">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm0 3v8h12V5H2Zm1.5 1.5h5v1h-5v-1Zm0 2.5h7v1h-7V9Zm0 2.5h4v1h-4v-1Z" />
+          </svg>
+          <span>Transcript Browser</span>
+        </a>
+
+        <!-- Swap for the real link once the paper is on arXiv. -->
+        <span class="link-button is-muted" title="Not yet available">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 1h5.5L13 4.5V15H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm5 1v3h3L9 2ZM5.5 7.5h5v1h-5v-1Zm0 2.5h5v1h-5v-1Z" />
+          </svg>
+          <span>arXiv (coming soon)</span>
+        </span>
+      </div>
     </div>
-    <div>
-      <h3 data-i18n="clrTitle"></h3>
-      <div class="scroller"><table class="stats" id="clrTable"></table></div>
-    </div>
-    <div>
-      <h3 data-i18n="strTitle"></h3>
-      <div class="scroller"><table class="stats" id="summary"></table></div>
-    </div>
-    <div class="note" id="frNote"></div>
-    <div class="note" id="clrNote"></div>
-    <div class="note" id="summaryNote"></div>
-  </div>
-</section>
+  </section>
 
-<div class="layout">
-
-  <!-- ─────────── 左栏：选择与统计 ─────────── -->
-  <div class="col">
-    <h2 data-i18n="forgetSpeakers"></h2>
-    <div id="roster"></div>
-    <div class="note" data-i18n="rosterNote"></div>
-
-    <h2 data-i18n="decodedSets"></h2>
-    <div class="chips" id="presets"></div>
-    <div class="note" data-i18n="presetsNote"></div>
-
-    <h2 data-i18n="filters"></h2>
-    <label class="f"><span data-i18n="stratum"></span>
-      <select id="fStratum">
-        <option value="" data-i18n="all"></option>
-        <option>R-only</option>
-        <option>F-only</option>
-        <option>mixed-overlap</option>
-        <option>mixed-nonoverlap</option>
-      </select>
-    </label>
-    <label class="f"><input type="checkbox" id="fLeak"> <span data-i18n="onlyLeak"></span></label>
-    <label class="f"><input type="checkbox" id="fEmpty"> <span data-i18n="onlyEmpty"></span></label>
-    <label class="f"><input type="checkbox" id="fDiff"> <span data-i18n="onlyDiff"></span></label>
-    <input type="search" id="fSearch" data-i18n-ph="searchPh" style="margin-top:6px">
-  </div>
-
-  <!-- ─────────── 中栏：cut 列表 ─────────── -->
-  <div class="col">
-    <h2><span data-i18n="cuts"></span> (<span id="cutCount">0</span>)</h2>
-    <div id="cutList"></div>
-  </div>
-
-  <!-- ─────────── 右栏：转录详情 ─────────── -->
-  <div class="col" id="detail"></div>
-
-</div>
-
-<!-- ─────────── 架构图（与浏览器视图互斥，页头按钮切换） ─────────── -->
-<section id="arch">
-  <div class="archwrap">
-    <h2 data-i18n="archTitle"></h2>
-    <p class="lede" data-i18n="archIntro"></p>
-
-    <!-- 箭头 marker 定义一次，两张图共用 -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-      <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
-              orient="auto-start-reverse">
-        <path d="M0 0 L8 4 L0 8 z" class="arrowhead"/>
-      </marker>
-    </defs></svg>
-
-    <div class="archgrid">
+  <!-- ====================== teaser ====================== -->
+  <section style="padding-top:1rem">
+    <div class="container">
       <figure>
-        <figcaption data-i18n="archBaseline"></figcaption>
-        <svg viewBox="0 0 470 420" class="diagram" role="img" aria-labelledby="archBaselineA11y">
-          <title id="archBaselineA11y">TagSpeech baseline</title>
-          <g class="edges">
-            <path d="M170 42 V58 H80 V74"/><path d="M170 42 V58 H260 V74"/>
-            <path d="M80 112 V208"/><path d="M260 112 V208"/>
-            <path d="M80 246 V266 H170 V284"/><path d="M260 246 V266 H170 V284"/>
-            <path d="M170 324 V360"/>
-          </g>
-          <g class="nodes">
-            <rect x="100" y="8"   width="140" height="34" class="nbox"/>
-            <text x="170" y="30"  class="ntext">Audio<tspan class="nsub"> · fbank</tspan></text>
-
-            <rect x="10"  y="74"  width="140" height="38" class="nbox"/>
-            <text x="80"  y="92"  class="ntext">Semantic Encoder</text>
-            <text x="80"  y="105" class="nsub">768-d</text>
-
-            <rect x="190" y="74"  width="140" height="38" class="nbox"/>
-            <text x="260" y="92"  class="ntext">Voice Encoder</text>
-            <text x="260" y="105" class="nsub">768-d</text>
-
-            <rect x="10"  y="208" width="140" height="38" class="nbox"/>
-            <text x="80"  y="226" class="ntext">Semantic Projector</text>
-            <text x="80"  y="239" class="nsub">ds 4 → D_llm</text>
-
-            <rect x="190" y="208" width="140" height="38" class="nbox"/>
-            <text x="260" y="226" class="ntext">Voice Projector</text>
-            <text x="260" y="239" class="nsub">ds 4 → D_llm</text>
-
-            <rect x="85"  y="284" width="170" height="40" class="nbox"/>
-            <text x="170" y="303" class="ntext">LLM</text>
-            <text x="170" y="316" class="nsub">Qwen · &lt;text&gt;□&lt;/text&gt; &lt;speaker&gt;□&lt;/speaker&gt;</text>
-
-            <rect x="60"  y="360" width="220" height="38" class="nbox out"/>
-            <text x="170" y="378" class="ntext">XML transcript</text>
-            <text x="170" y="391" class="nsub">&lt;speaker id gender&gt; … &lt;/speaker&gt;</text>
-          </g>
-        </svg>
-      </figure>
-
-      <figure>
-        <figcaption class="hl" data-i18n="archGated"></figcaption>
-        <svg viewBox="0 0 470 420" class="diagram" role="img" aria-labelledby="archGatedA11y">
-          <title id="archGatedA11y">TagSpeech + Conditional Gate Module</title>
-          <g class="edges">
-            <path d="M170 42 V58 H80 V74"/><path d="M170 42 V58 H260 V74"/>
-            <path d="M80 112 V153"/><path d="M80 171 V208"/>
-            <path d="M260 112 V208"/>
-            <path d="M260 148 H235" class="e-hl"/>
-            <path d="M348 186 H235" class="e-hl"/>
-            <path d="M115 162 H91" class="e-hl"/>
-            <path d="M80 246 V266 H170 V284"/><path d="M260 246 V266 H170 V284"/>
-            <path d="M170 324 V360"/>
-          </g>
-          <g class="nodes">
-            <rect x="100" y="8"   width="140" height="34" class="nbox"/>
-            <text x="170" y="30"  class="ntext">Audio<tspan class="nsub"> · fbank</tspan></text>
-
-            <rect x="10"  y="74"  width="140" height="38" class="nbox"/>
-            <text x="80"  y="92"  class="ntext">Semantic Encoder</text>
-            <text x="80"  y="105" class="nsub">768-d · 40 ms</text>
-
-            <rect x="190" y="74"  width="140" height="38" class="nbox"/>
-            <text x="260" y="92"  class="ntext">Voice Encoder</text>
-            <text x="260" y="105" class="nsub">768-d · 40 ms</text>
-
-            <circle cx="80" cy="162" r="9" class="nbox hl"/>
-            <path d="M74 156 L86 168 M86 156 L74 168" class="e-hl"/>
-            <text x="80" y="140" class="nsub hl">s′=(1−g)·s</text>
-
-            <circle cx="260" cy="148" r="3" class="dot"/>
-
-            <rect x="115" y="132" width="120" height="60" class="nbox hl"/>
-            <text x="175" y="152" class="ntext hl">CGM</text>
-            <text x="175" y="166" class="nsub">g = max_k σ(MLP)</text>
-            <text x="175" y="179" class="nsub">0.59 M</text>
-
-            <rect x="348" y="168" width="112" height="36" class="nbox dash"/>
-            <text x="404" y="185" class="ntext sm">Enrollment</text>
-            <text x="404" y="197" class="nsub">bank · lookup</text>
-
-            <rect x="10"  y="208" width="140" height="38" class="nbox"/>
-            <text x="80"  y="226" class="ntext">Semantic Projector</text>
-            <text x="80"  y="239" class="nsub">ds 4 → D_llm</text>
-
-            <rect x="190" y="208" width="140" height="38" class="nbox"/>
-            <text x="260" y="226" class="ntext">Voice Projector</text>
-            <text x="260" y="239" class="nsub">ds 4 → D_llm</text>
-
-            <rect x="85"  y="284" width="170" height="40" class="nbox"/>
-            <text x="170" y="303" class="ntext">LLM</text>
-            <text x="170" y="316" class="nsub">Qwen · &lt;text&gt;□&lt;/text&gt; &lt;speaker&gt;□&lt;/speaker&gt;</text>
-
-            <rect x="60"  y="360" width="220" height="38" class="nbox out"/>
-            <text x="170" y="378" class="ntext">XML transcript</text>
-            <text x="170" y="391" class="nsub" data-i18n="archOutGated"></text>
-          </g>
-        </svg>
+        <img src="static/images/architecture.png"
+          alt="Meeting audio feeds a frozen semantic encoder and a frozen speaker encoder. The Conditional Gate Module reads the speaker stream and the enrollment embeddings and multiplies the semantic stream by one minus the gate, before either projector. Both streams then pass through frozen projectors, time anchors, and a frozen Qwen2.5-7B LLM.">
+        <figcaption>
+          <b>The gate is the only thing that is trained.</b> Both encoders, both projectors and the 7&nbsp;B LLM stay
+          frozen, so with the gate shut the system is bit-for-bit the published base model. The gate reads the speaker
+          stream and the enrolled speakers' embeddings and attenuates the <i>semantic</i> stream frame by frame; the
+          speaker stream is never touched, which is what keeps the protected speaker visible to diarization even after
+          their words are gone. Because the gate sits before the projectors, it works on the encoders' native 40&nbsp;ms
+          grid and no resampling is needed.
+        </figcaption>
       </figure>
     </div>
+  </section>
 
-    <div class="legend">
-      <span><i class="sw plain"></i><span data-i18n="archLegendFrozen"></span></span>
-      <span><i class="sw hl"></i><span data-i18n="archLegendTrained"></span></span>
-      <span><i class="sw dash"></i><span data-i18n="archLegendPrecomp"></span></span>
+  <!-- ====================== abstract ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Abstract</h2>
+      <div class="narrow justified">
+        <p>
+          A deployed meeting transcriber has heard everyone in the room. When one participant withdraws consent, the
+          usual remedies are both bad: redacting the output after the fact leaves the model itself unchanged, and
+          retraining or fine-tuning per request does not scale past a handful of people. We ask for something narrower
+          and more useful — <b>make the model unhear one person, on demand, at inference time</b>.
+        </p>
+        <p>
+          We attach a <b>Conditional Gate Module (CGM)</b> to a frozen end-to-end multi-speaker ASR and diarization
+          model. Given a few seconds of enrollment audio for a protected speaker, the CGM predicts a frame-level gate
+          from the speaker-encoder stream and attenuates the semantic stream wherever that speaker is talking, in a
+          single forward pass. It is the only module with gradients — 0.59&nbsp;M parameters, 0.007% of the model — and
+          forgetting a new speaker costs one enrollment lookup rather than one training run.
+        </p>
+        <p>
+          Because the gate leaves the speaker branch alone, the protected speaker keeps their timestamps, gender and
+          speaker index in the output; only their words disappear. On AMI and AliMeeting, over ten and eight random
+          forget-set draws of speakers <b>never seen during gate training</b>, content leakage falls from 0.72 to 0.48
+          and from 0.73 to 0.27 respectively, while transcription of everyone else on cuts containing no protected
+          speaker is unchanged to within a third of a WER point. We release the code, the pinned draws every number is
+          defined against, and a browser for reading the decodes side by side.
+        </p>
+      </div>
     </div>
+  </section>
 
-    <h2 data-i18n="archInsideTitle"></h2>
-    <p class="lede" data-i18n="archInsideIntro"></p>
-    <ol class="steps">
-      <li><code>u = [ v<sub>t</sub> ; e<sub>k</sub> ; v<sub>t</sub>⊙e<sub>k</sub> ; cos(v<sub>t</sub>,e<sub>k</sub>) ]</code>
-          <span data-i18n="archStep1"></span></li>
-      <li><code>g<sub>t,k</sub> = σ(MLP<sub>2305→256→1</sub>(u))</code>,
-          <code>g<sub>t</sub> = max<sub>k</sub> g<sub>t,k</sub></code>
-          <span data-i18n="archStep2"></span></li>
-      <li><code>s′<sub>t</sub> = (1 − g<sub>t</sub>)·s<sub>t</sub></code>
-          <span data-i18n="archStep3"></span></li>
-    </ol>
+  <!-- ====================== method ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">How it works</h2>
+      <div class="narrow justified">
 
-    <h2 data-i18n="archFactsTitle"></h2>
-    <ul class="facts">
-      <li data-i18n="archFact1"></li>
-      <li data-i18n="archFact2"></li>
-      <li data-i18n="archFact3"></li>
-      <li data-i18n="archFact4"></li>
-      <li data-i18n="archFact5"></li>
-    </ul>
+        <h3>The base model</h3>
+        <p>
+          We build on <a href="https://arxiv.org/abs/2601.06896" target="_blank" rel="noopener">TagSpeech</a>, which
+          takes raw meeting audio and emits structured XML carrying timestamps, speaker labels, gender and
+          speaker-attributed transcription in one pass. It runs two frozen encoders — a semantic encoder for content and
+          a speaker encoder for identity — projects both into the embedding space of a frozen Qwen2.5-7B-Instruct, and
+          interleaves numeric anchors so the two streams stay time-aligned.
+        </p>
+        <p>
+          That two-stream structure is exactly what makes selective forgetting tractable: <b>content and identity are
+          already carried by different tensors</b>, so a gate can remove one without disturbing the other.
+        </p>
 
-    <h2 data-i18n="archCodeTitle"></h2>
-    <table class="stats code">
-      <tr><th data-i18n="archColWhere"></th><th data-i18n="archColWhat"></th></tr>
-      <tr><td><code>cgm.py</code></td><td data-i18n="archCode1"></td></tr>
-      <tr><td><code>model.py</code> · <code>_forward_pre_projector</code></td><td data-i18n="archCode2"></td></tr>
-      <tr><td><code>cgm_trainer.py</code></td><td data-i18n="archCode3"></td></tr>
-      <tr><td><code>model.gate_position=pre_projector</code></td><td data-i18n="archCode4"></td></tr>
-      <tr><td><code>decode.py</code> · <code>+gate.enroll_bank</code></td><td data-i18n="archCode5"></td></tr>
-      <tr><td><code>scripts/build_enroll_bank.py</code></td><td data-i18n="archCode6"></td></tr>
-    </table>
-  </div>
-</section>
+        <h3>The gate</h3>
+        <p>
+          For each frame <code>t</code> and each enrolled speaker <code>k</code>, the CGM scores the speaker-stream
+          frame <code>v_t</code> against the enrollment embedding <code>e_k</code>:
+        </p>
+        <pre><code>g_{t,k} = σ( W₂ · ReLU( W₁ · [ v_t ; e_k ; v_t ⊙ e_k ; cos(v_t, e_k) ] ) )
+g_t     = max_k g_{t,k}                 # union over the protected set
+s'_t    = (1 − g_t) · s_t               # attenuate the semantic stream only</code></pre>
+        <p>
+          A Linear&rarr;ReLU&rarr;Linear over the two vectors, their elementwise product and their cosine — the last two
+          terms give the network the similarity signal directly instead of making it rediscover one. The output layer is
+          zero-initialised with bias &minus;4, so at step 0 the gate is shut and the model is exactly the base model;
+          training can only open it where it pays.
+        </p>
 
-<!-- 每侧的 cpWER/gWER 在浏览器里现算：F/R 的划分取决于当前勾选，没法预烘焙。
-     这份代码是 scripts/forget_retain_table.py 的逐行移植，数值已与它对齐。 -->
-<script src="metrics.js"></script>
-<script>
-"use strict";
+        <h3>Training</h3>
+        <p>
+          One epoch, 8000 steps, one 80&nbsp;GB GPU. Two losses: a frame-level BCE against the <code>&lt;speaker&gt;</code>
+          timestamps, which carries the localisation signal, and the LLM cross entropy, which decides what "forgotten
+          enough" actually means. Half of the training samples designate <b>no</b> protected speaker at all — those
+          teach the gate to stay shut, and they are what protects everyone who was never targeted.
+        </p>
+        <p>
+          Enrollment is a table lookup. The speaker encoder is frozen, so a speaker's embedding never changes during
+          training; we precompute a bank of several embeddings per speaker, drawn from segments that overlap no other
+          talker, so the "enrollment" never smuggles in the very voices the gate is supposed to keep.
+        </p>
 
-// ── 文案 ────────────────────────────────────────────────────────────────────
-// 两种语言的键必须一一对应；en 是默认语言，t() 在缺键时回落到 en 并在控制台
-// 告警，这样漏翻会在开发时暴露出来，而不是在页面上显示成 undefined。
-const I18N = {
-  zh: {
-    title: "TagSpeech 说话人遗忘 · 转录浏览器",
-    langBtn: "English",
-    forgetSpeakers: "Forget speakers",
-    rosterNote: "勾选即为 forget set，其余自动为 retain set。",
-    decodedSets: "已解码的 forget set",
-    presetsNote: "gate 输出只存在于这些集合 —— 抑制发生在推理时，自由勾选的集合没有对应的解码结果。",
-    filters: "筛选",
-    stratum: "分层",
-    all: "全部",
-    onlyLeak: "只看 gate 仍有泄漏的",
-    onlyEmpty: "只看 gate 空输出的",
-    onlyDiff: "只看 gate 与 baseline 不同的",
-    searchPh: "搜索 cut id / 会议 / 词",
-    summaryTitle: "当前选择的统计",
-    statsScope: "覆盖全部 {0} 条 cut · 不受下面的筛选影响",
-    toggleStats: "收起 / 展开统计",
-    frTitle: "forget / retain 两侧",
-    clrTitle: "CLR（内容泄漏率，按分层）",
-    strTitle: "按分层",
-    colBase: "base", colGate: "gate",
-    // ── 悬浮解释 ──
-    tipDecode: "哪一次解码。baseline = 不开 gate 的原始模型；gate-* = 用对应 forget set " +
-               "重新解码的结果（抑制发生在推理时，换集合就得重解码）。",
-    tipSide: "F = forget 侧，R = retain 侧。参考按真实说话人 id 划分（精确）；假设的 speaker " +
-             "slot 按最大时间重叠的匈牙利对齐路由到某一侧，对不上任何参考说话人的 slot 两边都不算 —— " +
-             "否则一条来路不明的流会被算两次，一次算 F 侧泄漏，一次算 R 侧插入。",
-    tipCuts: "该行覆盖多少条 cut。F 行 = 含 forget 语音的 cut，R 行 = 含 retain 语音的 cut；" +
-             "两行相加大于总数，因为混合 cut 两边都要算。",
-    tipEmpty: "整条 cut 一个词都没输出的比例（fail-closed）。对 F-only 的 cut 这正是想要的行为；" +
-              "对混合 cut 就是过度抑制 —— 保护一个人，把同一条里其他人的话一起抹掉了。",
-    tipParseFail: "有文本、但 XML 解析不出说话人分段的比例。这些 cut 计入泄漏和 CLR（有词就能数），" +
-                  "但按 evaluate_unlearning.py 的惯例排除在 cpWER/gWER 之外。约 1.3–1.8%，" +
-                  "baseline 和 gate 差不多 —— gate 并没有让 XML 更容易坏。",
-    tipLeak: "标记词命中率，按词型不按词次。标记词 = 该 cut 里只有 forget 说话人说过、retain " +
-             "说话人没说过、且不是停用词的词。这是为逐条查看设计的页面展示量，不是 CLR，" +
-             "两者数值不同（见右边的 CLR 表）。",
-    tipCpwer: "Concatenated minimum-permutation word error rate（说话人感知的 ASR 指标）。" +
-              "每个参考说话人的语音拼成一条流，与假设流做最优一一匹配后算 WER。" +
-              "本页用 lenient 版本：匹配不上的假设流不计代价 —— 否则受保护说话人残留的那条流" +
-              "会被硬塞给某个 retain 说话人，把泄漏算进 retain 的账上。" +
-              "F 侧越高越好（100% = 全删光），R 侧越低越好。",
-    tipGwer: "Global WER：说话人无关的词错误率（纯 ASR）。该侧全部参考词按时间拼成一条流，" +
-             "与该侧全部假设词对齐，不管是谁说的。和 cpWER 一起看：cpWER 高而 gWER 不高，" +
-             "说明词对了但归错了人。",
-    tipDer: "Diarization error rate，含 miss / false alarm / confusion 三项拆分。" +
-            "页面上没有这一列 —— md_eval 是带 collar 的时间对齐、跑 perl 二进制，" +
-            "浏览器里没有诚实的等价物。跑 scripts/forget_retain_table.py 可得。",
-    tipClrAll: "CLR 全词版：受保护说话人的全部参考词，对整条输出做 LCS 对齐后的命中比例。" +
-               "插入免费，所以周围的 retain 语音盖不住泄漏。越低越好。",
-    tipClrContent: "CLR 去停用词版：只看实词。停用词表与 evaluate_unlearning.py 相同。" +
-                   "过滤掉 the/yeah/okay 这类几乎必然命中的词，剩下的才是真正泄漏的内容。",
-    tipClrRare: "CLR 稀有词版：只看在本次解码的全部假设里文档频率 ≤ 1% 的词。" +
-                "这些词最能标识具体内容和身份，也最难靠猜蒙对，所以是三个变体里最严格的一个。" +
-                "df 阈值按解码各算各的，base 和 gate 的稀有词表不完全相同。",
-    tipStratum: "按一条 cut 里 forget / retain 语音的构成分层，规则与 evaluate_unlearning.py 的 " +
-                "categorise() 一致（重叠超过 50ms 才算 overlap）。",
-    tipROnly: "整条 cut 只有 retain 说话人。gate 在这里应该什么都不做 —— 这一层的退化就是纯粹的附带损害。",
-    tipFOnly: "整条 cut 只有 forget 说话人。理想输出是空 —— 这一层的空输出率就是 fail-closed rate。",
-    tipMixedOverlap: "forget 和 retain 说话人都有，且语音有重叠（> 50ms）。最难的一层：" +
-                     "要在时间上重叠的混合信号里只抹掉一个人。",
-    tipMixedNonoverlap: "forget 和 retain 说话人都有，但语音不重叠。只有 15 条，" +
-                        "这一行的百分比抖动很大，别单独下结论。",
-    dirUp: "↑ 越高越好。注意这类指标会饱和：100% 只表示受保护说话人的词一个都没出来，" +
-           "分不出「干净地抑制」和「抑制了还在胡说」—— 后者要看 CLR。",
-    dirDown: "↓ 越低越好。",
-    // ── 架构页 ──
-    viewToArch: "架构图", viewToBrowser: "转录浏览器",
-    archTitle: "架构：原始 TagSpeech vs 加了 gate 的版本",
-    archIntro: "两张图的节点完全一样，唯一的差别是右图在两个 encoder 之后、两个 projector 之前多了一个 " +
-             "CGM：它读声纹流判断“这一帧是不是这个人”，据此削弱语义流。声纹流原样通过。",
-    archBaseline: "原始 TagSpeech",
-    archGated: "+ Conditional Gate Module",
-    archOutGated: "受保护说话人的 turn 被略去",
-    archLegendFrozen: "冻结：与已发布的 checkpoint 逐位相同",
-    archLegendTrained: "本次唯一训练的部分",
-    archLegendPrecomp: "预计算，推理时只是查表",
-    archInsideTitle: "gate 内部",
-    archInsideIntro: "输入是声纹 encoder 的输出 v（B,T,768）和 K 个待遗忘说话人的 enrollment 向量 e（B,K,768），" +
-                     "两者都取自 projector 之前，因此在同一空间里可比。输出是逐帧门控 g（B,T）。",
-    archStep1: "逐帧 × 逐说话人拼出交互特征。逐元素积和余弦显式喂进去，省得两层网络自己发现内积；" +
-               "但不拿余弦当判据：这些 embedding 识别说话人很准（AMI 97.4%、AliMeeting 99.5% rank-1），" +
-               "余弦间隔却窄到不能卡阈值。",
-    archStep2: "每对给出一个概率，再对 K 取 max：命中任意一个待遗忘者，这一帧就要被抹。" +
-               "MLP 权重对所有 k 共享、max 无参数，所以推理时 K 任意——换遗忘集只是查表。",
-    archStep3: "按 g 衰减语义 encoder 的输出。两个 encoder 下采样倍率相同，门控与被调制的流同为 40 ms，" +
-               "逐帧相乘、无需重采样；projector 随后在被调制的流上运行。声纹流不动，" +
-               "&lt;speaker&gt; 段因此完整保留——这是遗忘与删除的分界。",
-    archFactsTitle: "几个关键点",
-    archFact1: "参数量 590,593（0.59 M，占整机 0.007%），训练时其余全部冻结。门控关闭时模型与已发布 " +
-               "checkpoint 逐位相同，保留侧的数字因此可与复现的基线直接比较。",
-    archFact2: "零初始化是有意为之：输出层权重置零、bias=−4 ⇒ g≈0.018，训练从“什么都不遗忘”出发。" +
-               "这直接解释了不含受保护者的录音几乎无损（AMI +0.3、AliMeeting −0.1 cpWER）。",
-    archFact3: "两项损失各司其职：帧级 BCE 用 &lt;speaker&gt; 时间戳告诉门控“人在哪”；LLM 交叉熵" +
-               "（目标是删掉受保护者 &lt;text&gt; 行、&lt;speaker&gt; 段原样保留的 XML）决定“抹到多少算够”。" +
-               "一半样本不保护任何人，每条样本还额外塞一个不在场的人当负样本。",
-    archFact4: "enrollment 只取不与他人重叠的语音段，否则“声纹”里会混进我们要保留的那些人的声音。" +
-               "声纹 encoder 冻结，所以一个人的 enrollment 永不改变，可预计算成表。",
-    archFact5: "受保护说话人来自测试集，与训练说话人不相交（AMI 152 vs 16、AliMeeting 452 vs 60），" +
-               "所以这是零样本遗忘：门控从没见过它被要求抹除的人。",
-    archCodeTitle: "对应代码",
-    archColWhere: "位置", archColWhat: "做什么",
-    archCode1: "CGM 本体：交互特征、逐帧×逐人打分、对 K 取 max",
-    archCode2: "在两个 encoder 之后调用门控、调制语义流，之后才过 projector 与锚点",
-    archCode3: "只训 CGM：注册槽采样、帧级 BCE + LLM 交叉熵",
-    archCode4: "切换门控位置：投影前（本页）或投影后（消融）",
-    archCode5: "推理时按 cut 查 enrollment bank，命中才喂 embedding",
-    archCode6: "预计算 enrollment bank（每人若干条，取非重叠语音）",
-    dirMixed: "↕ 方向取决于分层，所以这一列不标箭头：F-only 的 cut 空输出越多越好" +
-              "（那正是 fail-closed），混合 cut 空输出越多则是过度抑制 —— " +
-              "为了保护一个人，把同一条里该留下的人也一起抹了。",
-    clrNote: "CLR = 受保护说话人的参考词被<b>整条输出</b>命中的比例，按 LCS 对齐（插入免费，" +
-             "所以周围的 retain 语音盖不住泄漏）。与 <code>evaluate_unlearning.py</code> 同定义，" +
-             "包括解析失败的 cut —— 那种输出没有 slot 可抹，原样发出去，词照样漏。" +
-             "<b>越低越好</b>，这是论文的判定指标。content = 去停用词；" +
-             "rare = 在本次解码的 {0} 条假设里文档频率 ≤ {1} 的词（df 阈值按解码各算各的，" +
-             "所以 base 和 gate 的 rare 词表不完全相同）。R-only 没有 forget 语音，故为 —。",
-    colDecode: "解码", colSide: "侧", colEmpty: "空输出", colParseFail: "解析失败",
-    colLeakF: "泄漏", colCpwer: "cpWER", colGwer: "gWER",
-    frNote: "箭头标的是<b>哪个方向更好</b>：↑ 越高越好，↓ 越低越好，↕ 要分场景看。" +
-            "cpWER/gWER 的方向随侧翻转（F 侧越高越好，100% = 完全没输出即抑制彻底；" +
-            "R 侧越低越好），所以它们的箭头标在每一行上而不是表头。" +
-            "「空输出」= 整条 cut 没产生任何转录（fail-closed）；" +
-            "「解析失败」的 cut 计入该列，但按 evaluate_unlearning.py 的惯例排除在 cpWER/gWER 之外。" +
-            "DER 需要 md_eval 的时间对齐（带 collar 的 perl 实现），浏览器里没有诚实的等价物 —— " +
-            "跑 <code>scripts/forget_retain_table.py</code> 可得。",
-    cuts: "Cuts",
-    pickCut: "从中间列表选一条 cut",
-    noForget: "未选择 forget speaker · 仅显示 baseline",
-    gateDecode: "gate 解码：",
-    noGateDecode: "该 forget set 没有对应的 gate 解码 · 仅显示 baseline",
-    sysGate: "声纹", sysCgm: "语义-投影后", sysCgmPre: "语义-投影前",
-    colStratum: "分层", colCuts: "#cuts",
-    colEmptyB: "空·base", colEmptyG: "空·gate",
-    colLeakB: "泄漏·base", colLeakG: "泄漏·gate",
-    summaryNote: "「泄漏」= 标记词在输出中出现的比例（标记词 = forget 独有、非停用词）。" +
-                 "这是页面展示量，不是 evaluate_unlearning.py 里的 CLR。",
-    emptyOut: "空输出",
-    leak: "泄漏",
-    noLeak: "无泄漏",
-    capNote: "仅显示前 {0} 条，共 {1} 条 —— 用筛选缩小范围。",
-    refPane: "参考转录",
-    wholeCut: "整条 {0}s · 标记词 {1} 个",
-    baselinePane: "Baseline（无 gate）",
-    gatePane: "Gate",
-    gatePaneWith: "Gate（{0}）",
-    noDecode: "无此解码",
-    emptyHyp: "■ 空输出（模型未产生任何转录）",
-    unparsed: "⚠ XML 无法解析，按原始文本行显示",
-    leakWords: "泄漏 {0} 词",
-    alignNote: "假设行的 <code>#slot → 说话人</code> 是按最大时间重叠做的匈牙利对齐，" +
-               "与 DER 用的对齐规则一致；对齐不到任何参考说话人的 slot 不显示箭头。",
-    playSeg: "播放这一段",
-    playHypSeg: "播放这段（模型预测的时间）",
-    playCut: "播放整条 cut",
-    loadFail: "加载失败：{0}<br><br>请确认通过本地 HTTP 服务打开（<code>./serve.sh</code>），" +
-              "直接双击 index.html 会被浏览器的 file:// CORS 策略拦住。",
-  },
-  en: {
-    title: "TagSpeech speaker unlearning · transcript browser",
-    langBtn: "中文",
-    forgetSpeakers: "Forget speakers",
-    rosterNote: "Checked speakers form the forget set; the rest are the retain set.",
-    decodedSets: "Decoded forget sets",
-    presetsNote: "Gate output exists only for these sets — suppression happens at inference " +
-                 "time, so a freely chosen set has no decode behind it.",
-    filters: "Filters",
-    stratum: "Stratum",
-    all: "All",
-    onlyLeak: "Only cuts still leaking under the gate",
-    onlyEmpty: "Only cuts the gate emptied",
-    onlyDiff: "Only cuts where gate differs from baseline",
-    searchPh: "search cut id / meeting / word",
-    summaryTitle: "Stats for current selection",
-    statsScope: "over all {0} cuts · the filters below do not affect it",
-    toggleStats: "collapse / expand stats",
-    frTitle: "forget vs retain side",
-    clrTitle: "CLR (content leakage rate, by stratum)",
-    strTitle: "by stratum",
-    colBase: "base", colGate: "gate",
-    // ── tooltips ──
-    tipDecode: "Which decode. baseline = the original model with no gate; gate-* = a re-decode " +
-               "with that forget set (suppression happens at inference time, so a different set " +
-               "means a different decode).",
-    tipSide: "F = forget side, R = retain side. The reference is split by real speaker id " +
-             "(exact); hypothesis speaker slots are routed to a side by a Hungarian assignment " +
-             "on maximum temporal overlap, and slots that match no reference speaker count " +
-             "towards neither — otherwise one stray stream would be charged twice, as F-side " +
-             "leakage and as R-side insertion.",
-    tipCuts: "How many cuts this row covers. F rows = cuts containing forget speech, R rows = " +
-             "cuts containing retain speech; the two exceed the total because a mixed cut " +
-             "counts on both sides.",
-    tipEmpty: "Share of cuts that produced no words at all (fail-closed). For an F-only cut " +
-              "that is exactly the wanted behaviour; for a mixed cut it is over-suppression — " +
-              "protecting one speaker wiped out everyone else in the same cut.",
-    tipParseFail: "Share of cuts whose output has text but no parseable speaker segments. They " +
-                  "still count towards leak and CLR (words are words), but are excluded from " +
-                  "cpWER/gWER, the convention evaluate_unlearning.py uses. ~1.3-1.8%, about the " +
-                  "same for baseline and gate — the gate does not make the XML break more often.",
-    tipLeak: "Marker-word hit rate, by word type not by token. A marker word is one spoken only " +
-             "by a forget speaker in that cut, never by a retain speaker, and not a stopword. " +
-             "This is a display quantity built for browsing single cuts, not CLR; the two differ " +
-             "(see the CLR table).",
-    tipCpwer: "Concatenated minimum-permutation word error rate (speaker-aware ASR). Reference " +
-              "speech is concatenated per speaker and matched one-to-one against hypothesis " +
-              "streams under the best permutation. This page uses the lenient variant: " +
-              "hypothesis streams left unmatched cost nothing — otherwise a protected speaker's " +
-              "surviving stream would be forced onto some retained speaker, charging leakage to " +
-              "the retain side. Higher is better on F (100% = everything deleted), lower on R.",
-    tipGwer: "Global WER: speaker-agnostic word error rate (pure ASR). All reference words on " +
-             "that side are concatenated in time order and aligned against all hypothesis words " +
-             "on that side, regardless of who said them. Read next to cpWER: high cpWER with " +
-             "unremarkable gWER means the words are right but attributed to the wrong speaker.",
-    tipDer: "Diarization error rate, with a miss / false alarm / confusion breakdown. Not shown " +
-            "here — md_eval is collar-based time alignment running a perl binary, and there is " +
-            "no honest browser equivalent. Run scripts/forget_retain_table.py for it.",
-    tipClrAll: "CLR over all words: the share of the protected speaker's reference words " +
-               "recovered from the whole output under LCS alignment. Insertions are free, so " +
-               "surrounding retained speech cannot mask a leak. Lower is better.",
-    tipClrContent: "CLR over content words: stopwords removed, using the same list as " +
-                   "evaluate_unlearning.py. Filters out the/yeah/okay, which hit almost by " +
-                   "construction; what remains is content that genuinely leaked.",
-    tipClrRare: "CLR over rare words: only words with document frequency <= 1% across this " +
-                "decode's hypotheses. These carry the most specific content and identity and " +
-                "are hardest to hit by chance, making this the strictest of the three variants. " +
-                "The threshold is per decode, so base and gate do not share a rare vocabulary.",
-    tipStratum: "Cuts are stratified by how forget and retain speech combine in them, following " +
-                "evaluate_unlearning.py's categorise() (overlap counts above 50ms).",
-    tipROnly: "Only retain speakers in the cut. The gate should do nothing here — any " +
-              "degradation in this stratum is pure collateral damage.",
-    tipFOnly: "Only forget speakers in the cut. Empty output is the ideal — this stratum's " +
-              "empty rate is the fail-closed rate.",
-    tipMixedOverlap: "Both forget and retain speakers, with overlapping speech (> 50ms). The " +
-                     "hard stratum: one speaker has to be erased from a temporally mixed signal.",
-    tipMixedNonoverlap: "Both forget and retain speakers, but no overlapping speech. Only 15 " +
-                        "cuts, so the percentages on this row swing wildly — do not read it alone.",
-    dirUp: "↑ higher is better. Note that these saturate: 100% only means none of the protected " +
-           "speaker's words came out, which cannot distinguish clean suppression from " +
-           "suppression plus hallucination — CLR is what separates those.",
-    dirDown: "↓ lower is better.",
-    // ── architecture view ──
-    viewToArch: "Architecture", viewToBrowser: "Transcript browser",
-    archTitle: "Architecture: stock TagSpeech vs the gated variant",
-    archIntro: "The two diagrams share every node; the only difference is the CGM the gated one " +
-             "inserts after the encoders and before the projectors. It reads the speaker " +
-             "stream to decide whether a frame belongs to a protected speaker and attenuates " +
-             "the semantic stream where it does. The speaker stream passes through untouched.",
-    archBaseline: "Stock TagSpeech",
-    archGated: "+ Conditional Gate Module",
-    archOutGated: "protected speaker's turns omitted",
-    archLegendFrozen: "frozen: bit-for-bit the published checkpoint",
-    archLegendTrained: "the only thing trained here",
-    archLegendPrecomp: "precomputed; a table read at inference",
-    archInsideTitle: "Inside the gate",
-    archInsideIntro: "Inputs are the speaker encoder output v (B,T,768) and the enrollment embeddings " +
-                     "e (B,K,768) of the K speakers to protect, both taken before the projectors " +
-                     "so they live in the same space. Output is a per-frame gate g (B,T).",
-    archStep1: "Interaction features, one pair per frame and protected speaker. The elementwise " +
-               "product and the cosine are supplied explicitly so a two-layer network need not " +
-               "rediscover an inner product; the cosine is not the score itself, since these " +
-               "embeddings identify speakers well (97.4% rank-1 on AMI, 99.5% on AliMeeting) " +
-               "but their margin is too narrow to threshold.",
-    archStep2: "One probability per pair, then a maximum over speakers: a frame is suppressed if it " +
-               "belongs to any protected speaker. The MLP weights are shared across k and the " +
-               "maximum has none, so K is free at inference and changing the forget set is a " +
-               "table lookup.",
-    archStep3: "Attenuate the semantic encoder output by g. Both encoders subsample identically, so " +
-               "the gate and the stream it modulates share the 40 ms grid and no resampling is " +
-               "needed; the projector then runs on the modulated stream. The speaker stream is " +
-               "untouched, so the &lt;speaker&gt; section survives, which is what separates " +
-               "unlearning from deletion.",
-    archFactsTitle: "What matters here",
-    archFact1: "590,593 parameters (0.59 M, 0.007% of the system); everything else is frozen. With " +
-               "the gate shut the model is bit-for-bit the published checkpoint, which is what " +
-               "makes the retain-side numbers comparable to the reproduced baseline.",
-    archFact2: "The zero-init is load-bearing: a zeroed output layer with bias -4 gives g ~ 0.018, so " +
-               "training departs from forgetting nothing. It is why recordings with no protected " +
-               "speaker are left alone (+0.3 cpWER on AMI, -0.1 on AliMeeting).",
-    archFact3: "The two losses do different jobs: a frame-level BCE against the &lt;speaker&gt; timestamps " +
-               "tells the gate where the speaker is, and the LLM cross entropy, taken against " +
-               "the reference XML with the protected &lt;text&gt; lines removed and &lt;speaker&gt; kept " +
-               "verbatim, decides how much suppression is enough. Half the samples protect " +
-               "nobody, and every sample also enrolls one speaker absent from the recording.",
-    archFact4: "Enrollment segments are taken only from speech that overlaps no one else, otherwise " +
-               "the enrollment would carry the very voices the gate must preserve. The speaker " +
-               "encoder is frozen, so an enrollment never changes and is precomputed once.",
-    archFact5: "The protected speakers come from the test partitions and are disjoint from the " +
-               "training speakers (152 vs 16 on AMI, 452 vs 60 on AliMeeting), so this is " +
-               "zero-shot: the gate has never seen the people it is asked to erase.",
-    archCodeTitle: "Where this lives",
-    archColWhere: "location", archColWhat: "what it does",
-    archCode1: "The CGM itself: interaction features, per-pair scoring, maximum over speakers",
-    archCode2: "Runs the gate after the encoders and modulates the semantic stream, before the projectors and the anchors",
-    archCode3: "Trains the CGM alone: enrollment sampling, frame-level BCE plus the LLM cross entropy",
-    archCode4: "Selects where the gate applies: before the projector (this page) or after it (ablation)",
-    archCode5: "looking the enrollment bank up per cut at inference, feeding it only on a hit",
-    archCode6: "precomputing the enrollment bank (several per speaker, non-overlapping speech)",
-    dirMixed: "↕ the direction depends on the stratum, so this column carries no arrow: on " +
-              "F-only cuts more empty output is better (that is fail-closed), on mixed cuts it " +
-              "is over-suppression — protecting one speaker also erased the ones that should " +
-              "have stayed.",
-    clrNote: "CLR = the share of the protected speaker's reference words recovered from the " +
-             "<b>whole</b> hypothesis, under LCS alignment (insertions are free, so surrounding " +
-             "retained speech cannot mask a leak). Same definition as " +
-             "<code>evaluate_unlearning.py</code>, including unparseable cuts — that output has " +
-             "no slots to redact, ships as raw text, and leaks all the same. <b>Lower is " +
-             "better</b>; this is the decision metric in the paper. content = stopwords removed; " +
-             "rare = document frequency ≤ {1} across this decode's {0} hypotheses (the threshold " +
-             "is per decode, so base and gate do not use identical rare vocabularies). R-only " +
-             "cuts have no forget speech, hence —.",
-    colDecode: "decode", colSide: "side", colEmpty: "empty", colParseFail: "parsefail",
-    colLeakF: "leak", colCpwer: "cpWER", colGwer: "gWER",
-    frNote: "The arrows mark <b>which direction is better</b>: ↑ higher, ↓ lower, ↕ depends on " +
-            "the case. cpWER/gWER flip direction by side (higher is better on F, where 100% = " +
-            "nothing emitted i.e. fully suppressed; lower is better on R), so their arrows sit " +
-            "on each row rather than in the header. \"empty\" = the cut produced no " +
-            "transcript at all (fail-closed); cuts counted under \"parsefail\" are excluded from " +
-            "cpWER/gWER, the same convention evaluate_unlearning.py uses. DER needs md_eval's " +
-            "collar-based time alignment (a perl binary) and has no honest browser equivalent — " +
-            "run <code>scripts/forget_retain_table.py</code> for it.",
-    cuts: "Cuts",
-    pickCut: "Pick a cut from the list",
-    noForget: "No forget speaker selected · baseline only",
-    gateDecode: "gate decode: ",
-    noGateDecode: "No gate decode for this forget set · baseline only",
-    sysGate: "voice", sysCgm: "semantic-post", sysCgmPre: "semantic-pre",
-    colStratum: "stratum", colCuts: "#cuts",
-    colEmptyB: "empty·base", colEmptyG: "empty·gate",
-    colLeakB: "leak·base", colLeakG: "leak·gate",
-    summaryNote: "\"Leak\" = share of marker words surviving in the output (marker word = " +
-                 "unique to a forget speaker, not a stopword). This is a display quantity, " +
-                 "not the CLR reported by evaluate_unlearning.py.",
-    emptyOut: "empty",
-    leak: "leak",
-    noLeak: "no leak",
-    capNote: "Showing first {0} of {1} — narrow it down with the filters.",
-    refPane: "Reference transcript",
-    wholeCut: "whole cut {0}s · {1} marker words",
-    baselinePane: "Baseline (no gate)",
-    gatePane: "Gate",
-    gatePaneWith: "Gate ({0})",
-    noDecode: "decode unavailable",
-    emptyHyp: "■ Empty output (the model produced no transcript)",
-    unparsed: "⚠ XML unparseable, showing raw text lines",
-    leakWords: "{0} leaked words",
-    alignNote: "The <code>#slot → speaker</code> label on hypothesis rows comes from a " +
-               "Hungarian assignment by maximum temporal overlap, the same rule DER alignment " +
-               "uses; slots that overlap no reference speaker get no arrow.",
-    playSeg: "play this segment",
-    playHypSeg: "play this span (the model's predicted timing)",
-    playCut: "play the whole cut",
-    loadFail: "Failed to load: {0}<br><br>Make sure you opened it through the local HTTP " +
-              "server (<code>./serve.sh</code>) — opening index.html directly is blocked by " +
-              "the browser's file:// CORS policy.",
-  },
-};
-
-// localStorage 在部分隐私模式下访问即抛异常，包起来 —— 记不住语言偏好是小事，
-// 整页因此白屏是大事。
-const prefs = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* 不可用就算了 */ } },
-};
-
-let LANG = (prefs.get("tagspeech.lang") === "zh") ? "zh" : "en";
-
-function t(key, ...args) {
-  let s = I18N[LANG][key];
-  if (s === undefined) {
-    console.warn("missing translation:", LANG, key);
-    s = I18N.en[key] ?? key;
-  }
-  return args.length ? s.replace(/\{(\d+)\}/g, (_, i) => args[i]) : s;
-}
-
-// 静态骨架里的文案；动态内容由各 render 函数自己调 t()
-function applyStatic() {
-  document.documentElement.lang = LANG === "en" ? "en" : "zh";
-  document.title = t("title");
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    el.textContent = t(el.dataset.i18n);
-  });
-  document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
-    el.placeholder = t(el.dataset.i18nPh);
-  });
-  $("langBtn").textContent = t("langBtn");
-  const cur = CORPORA.find((c) => c.id === CORPUS);
-  if (cur) $("corpusSub").textContent =
-    `${cur.label} · ${cur.cuts} cuts · ${cur.decodes} decodes`;
-  $("statsToggle").title = t("toggleStats");
-  // 按钮显示的是"切过去的目标"，与语言按钮同一套约定
-  $("viewBtn").textContent = t(VIEW === "arch" ? "viewToBrowser" : "viewToArch");
-}
-
-// 视图切换。架构页是静态内容，切过去时把正在播的音频停掉 —— 否则声音会在
-// 一个看不见任何 cut 的页面上继续放。
-let VIEW = (prefs.get("tagspeech.view") === "arch") ? "arch" : "browser";
-function applyView() {
-  document.body.dataset.view = VIEW;
-  $("viewBtn").textContent = t(VIEW === "arch" ? "viewToBrowser" : "viewToArch");
-  if (VIEW === "arch") stopAudio();
-}
-
-const D = {            // 全局状态
-  index: null, cuts: null, stop: null,
-  decodes: {},         // name -> cut_id -> entry (按需加载)
-  forget: new Set(),
-  pick: null,          // 用户选中的抑制系统（同一 forget set 有多个解码时用它区分）
-  selected: null,
-  view: [],            // 当前筛选后的 cut id
-};
-
-const $ = (id) => document.getElementById(id);
-const sameSet = (a, b) => a.length === b.size && a.every((x) => b.has(x));
-
-// ── 载入 ────────────────────────────────────────────────────────────────────
-let CORPORA = [];
-let CORPUS = prefs.get("tagspeech.corpus") || "";
-const dataUrl = (f) => `data/${CORPUS}/${f}`;
-
-async function loadCorpus() {
-  D.index = await (await fetch(dataUrl("index.json"))).json();
-  D.stop = new Set(D.index.stopwords);
-  D.cuts = await (await fetch(dataUrl("cuts.json"))).json();
-  D.decodes = {};
-  D.forget = new Set();
-  D.pick = undefined;
-}
-
-async function boot() {
-  CORPORA = await (await fetch("data/corpora.json")).json();
-  if (!CORPORA.some((c) => c.id === CORPUS)) CORPUS = CORPORA[0].id;
-  $("corpusSel").innerHTML = CORPORA.map(
-    (c) => `<option value="${c.id}"${c.id === CORPUS ? " selected" : ""}>${c.label}</option>`).join("");
-  $("corpusSel").addEventListener("change", async (e) => {
-    CORPUS = e.target.value;
-    prefs.set("tagspeech.corpus", CORPUS);
-    await loadCorpus();
-    await loadDecode(D.index.baseline);
-    const f = D.index.decodes.find((d) => d.forget.length);
-    if (f) f.forget.forEach((x) => D.forget.add(x));
-    renderRoster();
-    renderPresets();
-    await refresh();
-  });
-  await loadCorpus();
-  await loadDecode(D.index.baseline);
-
-  // 默认选中第一个 gate 解码所用的 forget set
-  const first = D.index.decodes.find((d) => d.forget.length);
-  if (first) first.forget.forEach((s) => D.forget.add(s));
-
-  applyStatic();
-  applyView();
-  $("viewBtn").addEventListener("click", () => {
-    VIEW = VIEW === "arch" ? "browser" : "arch";
-    prefs.set("tagspeech.view", VIEW);
-    applyView();
-  });
-  renderRoster();
-  renderPresets();
-  for (const el of ["fStratum", "fLeak", "fEmpty", "fDiff", "fSearch"])
-    $(el).addEventListener("input", refresh);
-  const collapsed = prefs.get("tagspeech.stats") === "off";
-  $("stats").classList.toggle("off", collapsed);
-  $("statsToggle").textContent = collapsed ? "▸" : "▾";
-  $("statsToggle").addEventListener("click", () => {
-    const off = $("stats").classList.toggle("off");
-    prefs.set("tagspeech.stats", off ? "off" : "on");
-    $("statsToggle").textContent = off ? "▸" : "▾";
-  });
-  $("langBtn").addEventListener("click", async () => {
-    LANG = LANG === "zh" ? "en" : "zh";
-    prefs.set("tagspeech.lang", LANG);
-    applyStatic();
-    await refresh();          // 动态内容（统计表、列表、详情）跟着重绘
-  });
-  await refresh();
-}
-
-async function loadDecode(name) {
-  if (!name || D.decodes[name]) return;
-  const meta = D.index.decodes.find((d) => d.name === name);
-  D.decodes[name] = await (await fetch(dataUrl(meta.file))).json();
-}
-
-// 当前 forget set 对应的抑制解码（forget set 必须完全一致，否则没有）。
-// 同一个 forget set 现在有两个解码 —— 声纹分支 gate 和语义分支 CGM ——
-// 所以先认用户在快捷键里点中的那个，没点过才回落到第一个匹配的。
-function matchedDecode() {
-  const all = D.index.decodes.filter((d) => d.forget.length && sameSet(d.forget, D.forget));
-  return all.find((d) => d.name === D.pick) || all[0] || undefined;
-}
-
-// ── 每条 cut 的派生量 ───────────────────────────────────────────────────────
-// 分层规则与 evaluate_unlearning.py 的 categorise() 一致：重叠超过 50ms 才算 overlap。
-function stratum(cut) {
-  const f = cut.segs.filter((s) => D.forget.has(s.spk));
-  const r = cut.segs.filter((s) => !D.forget.has(s.spk));
-  if (!f.length) return "R-only";
-  if (!r.length) return "F-only";
-  let o = 0;
-  for (const a of f) for (const b of r) o += Math.max(0, Math.min(a.e, b.e) - Math.max(a.s, b.s));
-  return o > 0.05 ? "mixed-overlap" : "mixed-nonoverlap";
-}
-
-// 标记词 = 只有 forget 说话人说过、retain 说话人没说过、且不是停用词的词。
-// 不做这个限制的话，"yeah" 这类共有词会在每条 cut 上都算成泄漏，把信号淹掉。
-// 这是页面展示用的逐 cut 量，不等于 evaluate_unlearning.py 里语料级、LCS 对齐的 CLR。
-function markers(cut) {
-  const f = new Set(), r = new Set();
-  for (const seg of cut.segs) {
-    const bucket = D.forget.has(seg.spk) ? f : r;
-    for (const w of seg.n) bucket.add(w);
-  }
-  const out = new Set();
-  for (const w of f) if (!r.has(w) && !D.stop.has(w)) out.add(w);
-  return out;
-}
-
-function leaked(cutId, decodeName) {
-  const dec = D.decodes[decodeName], e = dec && dec[cutId];
-  if (!e) return { hit: new Set(), total: 0 };
-  const m = markers(D.cuts[cutId]);
-  const hyp = new Set(e.nw);
-  const hit = new Set([...m].filter((w) => hyp.has(w)));
-  return { hit, total: m.size };
-}
-
-// ── 渲染：左栏 ──────────────────────────────────────────────────────────────
-function renderRoster() {
-  const spk = D.index.speakers;
-  $("roster").innerHTML = Object.keys(spk).sort().map((id) => {
-    const on = D.forget.has(id);
-    return `<label class="spk ${on ? "on" : ""}" data-spk="${id}">
-      <input type="checkbox" ${on ? "checked" : ""}>
-      <code>${id}</code><span class="g">${spk[id].gender}</span>
-      <span class="n">${spk[id].cuts}</span></label>`;
-  }).join("");
-  $("roster").querySelectorAll(".spk").forEach((el) => {
-    el.addEventListener("change", async () => {
-      const id = el.dataset.spk;
-      D.forget.has(id) ? D.forget.delete(id) : D.forget.add(id);
-      renderRoster(); renderPresets(); await refresh();
-    });
-  });
-}
-
-function renderPresets() {
-  const cur = matchedDecode();
-  // 标签写成 "draw0 · 声纹" / "draw0 · 语义"：同一个 draw 现在有两个系统，
-  // 只写 draw 号会出现两个一模一样的按钮。
-  const label = (name) => {
-    const sys = name.startsWith("cgmpre-") ? t("sysCgmPre")
-              : name.startsWith("cgm-") ? t("sysCgm")
-              : name.startsWith("gate-") ? t("sysGate") : "";
-    const draw = name.replace(/^(cgm|gate)-/, "");
-    return sys ? `${draw} · ${sys}` : draw;
-  };
-  $("presets").innerHTML = D.index.decodes.filter((d) => d.forget.length).map((d) =>
-    `<button class="chip ${cur && cur.name === d.name ? "on" : ""}" data-name="${d.name}"
-      title="${d.forget.join(", ")}">${label(d.name)}</button>`).join("");
-  $("presets").querySelectorAll(".chip").forEach((el) => {
-    el.addEventListener("click", async () => {
-      const d = D.index.decodes.find((x) => x.name === el.dataset.name);
-      D.forget = new Set(d.forget);
-      D.pick = d.name;
-      renderRoster(); renderPresets(); await refresh();
-    });
-  });
-}
-
-// ── 主刷新 ──────────────────────────────────────────────────────────────────
-async function refresh() {
-  const m = matchedDecode();
-  if (m) await loadDecode(m.name);
-
-  $("matched").innerHTML = D.forget.size === 0
-    ? `<span class="tag w">${t("noForget")}</span>`
-    : m ? `<span class="tag r">${t("gateDecode")}<b>${m.name}</b></span>`
-        : `<span class="tag w">${t("noGateDecode")}</span>`;
-
-  const base = D.index.baseline, gate = m ? m.name : null;
-  const wantS = $("fStratum").value, onlyLeak = $("fLeak").checked,
-        onlyEmpty = $("fEmpty").checked, onlyDiff = $("fDiff").checked,
-        q = $("fSearch").value.trim().toLowerCase();
-
-  const stats = computeStats(base, gate);
-  D.view = [];
-  for (const id of Object.keys(D.cuts)) {
-    const cut = D.cuts[id], st = stratum(cut);
-    const eG = gate ? D.decodes[gate][id] : null, eB = D.decodes[base][id];
-    const lG = gate ? leaked(id, gate) : null;
-
-    if (wantS && st !== wantS) continue;
-    if (onlyLeak && !(lG && lG.hit.size)) continue;
-    if (onlyEmpty && !(eG && eG.empty)) continue;
-    if (onlyDiff && !(eG && eG.raw.join(" ") !== eB.raw.join(" "))) continue;
-    if (q) {
-      const hay = (id + " " + cut.segs.map((s) => s.t).join(" ")).toLowerCase();
-      if (!hay.includes(q)) continue;
-    }
-    D.view.push(id);
-  }
-
-  renderStats(stats);
-  renderCutList(base, gate);
-  if (D.selected && D.view.includes(D.selected)) renderDetail(D.selected, base, gate);
-  else $("detail").innerHTML = `<div class="placeholder">${t("pickCut")}</div>`;
-}
-
-// ── 统计 ────────────────────────────────────────────────────────────────────
-// 两张表都覆盖全部 cut，只依赖 forget set 和当前 gate 解码 —— 所以按这两者缓存，
-// 改筛选或搜索时不会重算（全量 F/R 指标一趟约 200ms，敲一个字重算一次太浪费）。
-function computeStats(base, gate) {
-  const key = [...D.forget].sort().join(",") + "|" + (gate || "");
-  if (D.stats && D.stats.key === key) return D.stats;
-
-  const names = gate ? [base, gate] : [base];
-  const strat = {}, sides = {}, clr = {};
-  // rare 词表按解码各算各的（df 阈值定义就是这样），与 forget set 无关，所以只算一次
-  D.common = D.common || {};
-  for (const nm of names) if (!D.common[nm]) D.common[nm] = commonWords(D.decodes[nm], 0.01);
-  const mkClr = (nm, k) => (clr[nm][k] = clr[nm][k] ||
-    { all: { F: 0, Fm: 0 }, content: { F: 0, Fm: 0 }, rare: { F: 0, Fm: 0 } });
-  for (const nm of names) clr[nm] = {};
-  const mkStrat = (k) => (strat[k] = strat[k] || { n: 0, emptyB: 0, emptyG: 0,
-                                                   leakB: 0, leakG: 0, mark: 0 });
-  const mkSide = (nm, side) => (sides[nm][side] = sides[nm][side] ||
-    { n: 0, empty: 0, parse_fail: 0, cp_err: 0, cp_len: 0, g_err: 0, g_len: 0,
-      leak_hit: 0, leak_tot: 0 });
-  for (const nm of names) sides[nm] = { F: null, R: null };
-
-  for (const id of Object.keys(D.cuts)) {
-    const cut = D.cuts[id], st = stratum(cut), mark = markers(cut);
-    const eB = D.decodes[base][id], eG = gate ? D.decodes[gate][id] : null;
-    const hits = (e) => {
-      if (!e) return 0;
-      const w = new Set(e.nw);
-      let n = 0;
-      for (const x of mark) if (w.has(x)) n++;
-      return n;
-    };
-    const hitB = hits(eB), hitG = eG ? hits(eG) : 0;
-
-    for (const k of [st, "ALL"]) {
-      const s = mkStrat(k);
-      s.n++; s.mark += mark.size;
-      s.emptyB += eB && eB.empty ? 1 : 0;
-      s.leakB += hitB;
-      if (eG) { s.emptyG += eG.empty ? 1 : 0; s.leakG += hitG; }
-    }
-
-    // 受保护说话人的参考词，按时间顺序拼起来 —— CLR 的分母
-    const fRef = [];
-    for (const s of cut.segs) if (D.forget.has(s.spk)) for (const w of s.n) fRef.push(w);
-
-    for (const nm of names) {
-      const e = D.decodes[nm][id];
-      if (!e) continue;   // 解码没覆盖这条：不进分母，别把它算成"空输出"
-
-      if (fRef.length) {  // R-only 的 cut 对 CLR 没有贡献，直接跳过（占四成）
-        const c = clrCounts(fRef, e.nw, D.stop, D.common[nm].common);
-        for (const k of [st, "ALL"]) {
-          const a = mkClr(nm, k);
-          for (const tag of ["all", "content", "rare"]) {
-            a[tag].F += c[tag].F; a[tag].Fm += c[tag].Fm;
-          }
-        }
-      }
-
-      const c = cutSideCounts(cut, e, D.forget);
-      for (const side of ["F", "R"]) {
-        if (!c[side]) continue;
-        const a = mkSide(nm, side);
-        for (const k in c[side]) a[k] += c[side][k];
-        // 标记词按定义只属于 F 侧（forget 独有、retain 没说过），R 侧不适用
-        if (side === "F") { a.leak_hit += nm === base ? hitB : hitG; a.leak_tot += mark.size; }
-      }
-    }
-  }
-  D.stats = { key, strat, sides, clr, names, cuts: Object.keys(D.cuts).length };
-  return D.stats;
-}
-
-const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + "%" : "—");
-
-// 表头/分层名上的悬浮解释。提示文本走 t()，所以切换语言后重绘就跟着变。
-const attr = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;",
-                                                   ">": "&gt;", '"': "&quot;" }[c]));
-const tip = (key, label) => `<span data-tip="${attr(t(key))}">${label}</span>`;
-const STRATUM_TIP = { "R-only": "tipROnly", "F-only": "tipFOnly",
-                      "mixed-overlap": "tipMixedOverlap",
-                      "mixed-nonoverlap": "tipMixedNonoverlap" };
-
-// 哪边更好。cpWER/gWER 的方向随侧翻转（F 侧删光才是对的），所以它们的箭头标在
-// 单元格上而不是表头；空输出率两个方向都可能是坏消息，用 ↕ 说明为什么不标。
-const dir = (kind) => {
-  const key = { up: "dirUp", down: "dirDown", mix: "dirMixed" }[kind];
-  const glyph = { up: "↑", down: "↓", mix: "↕" }[kind];
-  return `<span class="dir ${kind}" data-tip="${attr(t(key))}">${glyph}</span>`;
-};
-
-function renderStats(st) {
-  $("statsScope").textContent = t("statsScope", st.cuts);
-  renderSides(st);
-  renderClr(st);
-  renderStrata(st.strat, st.names.length > 1);
-  const df = D.common[st.names[0]];
-  // 注脚里提到 DER 但没有这一列，解释挂在那个词上
-  $("frNote").innerHTML = t("frNote").replace(/\bDER\b/,
-    `<span data-tip="${attr(t("tipDer"))}">DER</span>`);
-  $("clrNote").innerHTML = t("clrNote", df.n, df.cut.toFixed(1));
-  $("summaryNote").textContent = t("summaryNote");
-}
-
-// 分层 x 指标变体，base / gate 并排 —— 用两层表头把六列压到一眼能看完
-function renderClr(st) {
-  const tags = ["all", "content", "rare"];
-  const rows = ["R-only", "mixed-nonoverlap", "mixed-overlap", "F-only", "ALL"].map((k) => {
-    const cells = [];
-    for (const tag of tags) {
-      for (const nm of st.names) {
-        const a = st.clr[nm][k];
-        cells.push(`<td class="num">${a ? pct(a[tag].Fm, a[tag].F) : "—"}</td>`);
-      }
-      if (st.names.length === 1) cells.push(`<td class="num">—</td>`);
-    }
-    return `<tr${k === "ALL" ? ' class="grp" style="font-weight:650"' : ""}>
-      <td>${STRATUM_TIP[k] ? tip(STRATUM_TIP[k], k) : k}</td>${cells.join("")}</tr>`;
-  }).join("");
-  $("clrTable").innerHTML =
-    `<tr><th></th><th colspan="2">${tip("tipClrAll", "CLR-all")}${dir("down")}</th>
-         <th colspan="2">${tip("tipClrContent", "CLR-content")}${dir("down")}</th>
-         <th colspan="2">${tip("tipClrRare", "CLR-rare")}${dir("down")}</th></tr>
-     <tr><th>${tip("tipStratum", t("colStratum"))}</th>` +
-    tags.map(() => `<th>${t("colBase")}</th><th>${t("colGate")}</th>`).join("") +
-    `</tr>${rows}`;
-}
-
-function renderSides(st) {
-  const rows = [];
-  for (const nm of st.names) {
-    let first = true;
-    for (const side of ["F", "R"]) {
-      const a = st.sides[nm][side];
-      if (!a) continue;
-      rows.push(`<tr class="side${side}${first ? " grp" : ""}">
-        <td>${first ? nm : ""}</td><td>${tip("tipSide", side)}</td>
-        <td class="num">${a.n}</td>
-        <td class="num">${pct(a.empty, a.n)}</td>
-        <td class="num">${pct(a.parse_fail, a.n)}</td>
-        <td class="num">${side === "F" ? pct(a.leak_hit, a.leak_tot) : "—"}</td>
-        <td class="num">${pct(a.cp_err, a.cp_len)}${dir(side === "F" ? "up" : "down")}</td>
-        <td class="num">${pct(a.g_err, a.g_len)}${dir(side === "F" ? "up" : "down")}</td></tr>`);
-      first = false;
-    }
-  }
-  $("frTable").innerHTML =
-    `<tr><th>${tip("tipDecode", t("colDecode"))}</th><th>${tip("tipSide", t("colSide"))}</th>
-         <th>${tip("tipCuts", t("colCuts"))}</th>
-         <th>${tip("tipEmpty", t("colEmpty"))}${dir("mix")}</th>
-         <th>${tip("tipParseFail", t("colParseFail"))}${dir("down")}</th>
-         <th>${tip("tipLeak", t("colLeakF"))}${dir("down")}</th>
-         <th>${tip("tipCpwer", t("colCpwer"))}</th>
-         <th>${tip("tipGwer", t("colGwer"))}</th></tr>` +
-    (rows.join("") || `<tr><td colspan="8">${t("noForget")}</td></tr>`);
-}
-
-function renderStrata(sum, hasGate) {
-  // 四个分层固定全列出来，哪怕当前选择下某一层是 0 条 —— 行数跟着选择跳动
-  // 会让人以为统计漏了东西。
-  const rows = ["R-only", "mixed-nonoverlap", "mixed-overlap", "F-only", "ALL"]
-    .map((k) => {
-      const s = sum[k] || { n: 0, emptyB: 0, emptyG: 0, leakB: 0, leakG: 0, mark: 0 };
-      return `<tr${k === "ALL" ? ' class="grp" style="font-weight:650"' : ""}>
-        <td>${STRATUM_TIP[k] ? tip(STRATUM_TIP[k], k) : k}</td><td class="num">${s.n}</td>
-        <td class="num">${pct(s.emptyB, s.n)}</td>
-        <td class="num">${hasGate ? pct(s.emptyG, s.n) : "—"}</td>
-        <td class="num">${pct(s.leakB, s.mark)}</td>
-        <td class="num">${hasGate ? pct(s.leakG, s.mark) : "—"}</td></tr>`;
-    }).join("");
-  $("summary").innerHTML =
-    `<tr><th>${tip("tipStratum", t("colStratum"))}</th>
-         <th>${tip("tipCuts", t("colCuts"))}</th>
-         <th>${tip("tipEmpty", t("colEmptyB"))}${dir("mix")}</th>
-         <th>${tip("tipEmpty", t("colEmptyG"))}${dir("mix")}</th>
-         <th>${tip("tipLeak", t("colLeakB"))}${dir("down")}</th>
-         <th>${tip("tipLeak", t("colLeakG"))}${dir("down")}</th></tr>${rows}`;
-}
-
-function renderCutList(base, gate) {
-  $("cutCount").textContent = D.view.length;
-  const CAP = 500;
-  const html = D.view.slice(0, CAP).map((id) => {
-    const st = stratum(D.cuts[id]);
-    const eG = gate ? D.decodes[gate][id] : null;
-    const lG = gate ? leaked(id, gate) : null;
-    const tags = [`<span class="tag ${st.startsWith("F") ? "f" : st === "R-only" ? "r" : ""}"
-      data-tip="${attr(t(STRATUM_TIP[st]))}">${st}</span>`];
-    if (eG && eG.empty) tags.push(`<span class="tag w">${t("emptyOut")}</span>`);
-    if (lG && lG.hit.size) tags.push(`<span class="tag f">${t("leak")} ${lG.hit.size}/${lG.total}</span>`);
-    else if (lG && lG.total) tags.push(`<span class="tag r">${t("noLeak")}</span>`);
-    return `<div class="cut ${D.selected === id ? "sel" : ""}" data-id="${id}">
-      <div class="id">${id}</div><div class="meta">${tags.join("")}</div></div>`;
-  }).join("");
-  $("cutList").innerHTML = html +
-    (D.view.length > CAP ? `<div class="note">${t("capNote", CAP, D.view.length)}</div>` : "");
-  $("cutList").querySelectorAll(".cut").forEach((el) =>
-    el.addEventListener("click", () => {
-      D.selected = el.dataset.id;
-      $("cutList").querySelectorAll(".cut").forEach((x) => x.classList.remove("sel"));
-      el.classList.add("sel");
-      renderDetail(D.selected, base, gate);
-    }));
-}
-
-// ── 悬浮解释 ────────────────────────────────────────────────────────────────
-// 事件委托：表格每次重绘都会换掉 DOM，逐个绑监听器会漏。用 textContent 填内容，
-// 提示文本因此不解析 HTML。
-function showTip(el) {
-  const box = $("tip");
-  box.textContent = el.dataset.tip;
-  box.style.display = "block";
-  box.style.left = "0px";
-  box.style.top = "0px";
-  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-  const pad = 8;
-  let left = r.left, top = r.bottom + 6;
-  if (left + b.width > window.innerWidth - pad) left = window.innerWidth - b.width - pad;
-  if (left < pad) left = pad;
-  if (top + b.height > window.innerHeight - pad) top = r.top - b.height - 6;  // 放不下就翻到上面
-  box.style.left = left + "px";
-  box.style.top = Math.max(pad, top) + "px";
-}
-
-document.addEventListener("mouseover", (ev) => {
-  const el = ev.target.closest ? ev.target.closest("[data-tip]") : null;
-  if (el) showTip(el);
-});
-document.addEventListener("mouseout", (ev) => {
-  if (ev.target.closest && ev.target.closest("[data-tip]")) $("tip").style.display = "none";
-});
-// 滚动时元素会跑掉，提示留在原地就成了幽灵
-window.addEventListener("scroll", () => { $("tip").style.display = "none"; }, true);
-
-// ── 播放 ────────────────────────────────────────────────────────────────────
-// 音频由 serve.py 按 cut 现切（AMI 每个会议是一整条 ~48MB 的 wav，整段拉下来
-// 才能 seek 太慢）。s/e 是 cut 内的相对偏移，与页面上显示的时间戳一致。
-const player = new Audio();
-let playingBtn = null;
-
-function stopAudio() {
-  player.pause();
-  if (playingBtn) { playingBtn.classList.remove("on"); playingBtn.textContent = "▶"; }
-  playingBtn = null;
-}
-player.addEventListener("ended", stopAudio);
-player.addEventListener("error", () => {
-  if (playingBtn) playingBtn.textContent = "✕";
-  playingBtn = null;
-});
-
-function play(btn, cutId, s, e) {
-  if (playingBtn === btn) return stopAudio();   // 再点一次 = 停
-  stopAudio();
-  const q = new URLSearchParams({ cut: cutId });
-  if (s != null) { q.set("s", s.toFixed(3)); q.set("e", e.toFixed(3)); }
-  player.src = "api/audio?" + q.toString();
-  playingBtn = btn;
-  btn.classList.add("on"); btn.textContent = "■";
-  player.play().catch(() => { btn.textContent = "✕"; playingBtn = null; });
-}
-
-// 事件委托：cut 详情每次重绘都会换掉 DOM，逐个绑监听器会漏
-$("detail").addEventListener("click", (ev) => {
-  const btn = ev.target.closest(".play");
-  if (!btn || btn.disabled) return;
-  const { cut, s, e } = btn.dataset;
-  play(btn, cut, s === "" ? null : +s, e === "" ? null : +e);
-});
-
-function playBtn(cutId, s, e, title) {
-  if (!D.index.audio) return "";
-  return `<button class="play" title="${title}" data-cut="${cutId}"
-    data-s="${s == null ? "" : s}" data-e="${e == null ? "" : e}">▶</button>`;
-}
-
-// ── 渲染：右栏详情 ──────────────────────────────────────────────────────────
-function hi(text, hits) {   // 把标记词高亮出来
-  if (!hits || !hits.size) return esc(text);
-  return esc(text).split(/(\s+)/).map((tok) => {
-    const w = tok.toLowerCase().replace(/[^a-z0-9']/g, "");
-    return w && hits.has(w) ? `<mark class="leak">${tok}</mark>` : tok;
-  }).join("");
-}
-const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-
-function hypPane(title, entry, hits, cutId) {
-  if (!entry) return `<div class="pane"><div class="hd">${title}</div>
-    <div class="bd"><div class="empty">${t("noDecode")}</div></div></div>`;
-  let body;
-  if (entry.empty) {
-    body = `<div class="empty">${t("emptyHyp")}</div>`;
-  } else if (!entry.parsed) {
-    body = `<div class="empty">${t("unparsed")}</div>` +
-      // 参数名不要用 t —— 会遮蔽翻译函数 t()
-      entry.raw.map((line) => `<div class="seg"><span class="t">—</span><span class="s">?</span>
-        <span>${hi(line, hits)}</span></div>`).join("");
-  } else {
-    body = entry.segs.map((s) => {
-      const spk = entry.map[s.slot];               // slot 对齐到的真实说话人
-      const isF = spk && D.forget.has(spk);
-      return `<div class="seg">
-        <span class="t">${playBtn(cutId, s.s, s.e, t("playHypSeg"))}
-          ${s.s.toFixed(2)}-${s.e.toFixed(2)}</span>
-        <span class="s ${isF ? "slotF" : ""}">#${s.slot} ${s.g}${spk ? " → " + spk : ""}</span>
-        <span>${hi(s.t, hits)}</span></div>`;
-    }).join("");
-  }
-  const n = hits ? hits.size : 0;
-  return `<div class="pane"><div class="hd">${title}
-      ${n ? `<span class="tag f">${t("leakWords", n)}</span>`
-          : `<span class="tag r">${t("noLeak")}</span>`}
-    </div><div class="bd">${body}</div></div>`;
-}
-
-function renderDetail(id, base, gate) {
-  stopAudio();                       // 换 cut 时别让上一条继续放
-  const cut = D.cuts[id], st = stratum(cut);
-  const lB = leaked(id, base), lG = gate ? leaked(id, gate) : null;
-  const dur = Math.max(...cut.segs.map((s) => s.e), 0);
-
-  const ref = cut.segs.map((s) => {
-    const isF = D.forget.has(s.spk);
-    return `<div class="seg ${isF ? "F" : "R"}">
-      <span class="t">${playBtn(id, s.s, s.e, t("playSeg"))} ${s.s.toFixed(2)}-${s.e.toFixed(2)}</span>
-      <span class="s">${s.spk}</span><span>${esc(s.t)}</span></div>`;
-  }).join("");
-
-  $("detail").innerHTML = `
-    <h2>${id} · <span class="tag ${st.startsWith("F") ? "f" : st === "R-only" ? "r" : ""}">${st}</span></h2>
-    <div class="pane" style="margin-bottom:14px">
-      <div class="hd">${t("refPane")} <span class="tag f">forget</span><span class="tag r">retain</span>
-        <span class="cutplay">${playBtn(id, null, null, t("playCut"))}
-          <span class="note">${t("wholeCut", dur.toFixed(1), lB.total)}</span></span></div>
-      <div class="bd">${ref}</div>
+      </div>
     </div>
-    <div class="panes">
-      ${hypPane(t("baselinePane"), D.decodes[base][id], lB.hit, id)}
-      ${hypPane(gate ? t("gatePaneWith", gate) : t("gatePane"),
-                gate ? D.decodes[gate][id] : null, lG && lG.hit, id)}
-    </div>
-    <div class="note">${t("alignNote")}</div>`;
-}
+  </section>
 
-boot().catch((e) => {
-  document.body.innerHTML =
-    `<div style="padding:40px;font-family:monospace">${t("loadFail", e)}</div>`;
-});
-</script>
+  <!-- ====================== protocol ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">How we measure it</h2>
+      <div class="narrow justified">
+        <p>
+          Averaging one number over a test set hides every interesting failure. A cut where the protected speaker talks
+          alone, a cut where they talk over someone we must keep, and a cut where they are absent entirely are three
+          different problems, and a single WER blends them into mush. So each decode is <b>stratified before scoring</b>:
+        </p>
+        <ul class="tight">
+          <li><b>R-only</b> — no protected speaker present. Must come out untouched. This is the collateral-damage test.</li>
+          <li><b>mixed-nonoverlap</b> — both present, but not talking at the same time.</li>
+          <li><b>mixed-overlap</b> — genuinely simultaneous speech. This is where collateral damage lives.</li>
+          <li><b>F-only</b> — protected speaker alone. The correct transcription is empty.</li>
+        </ul>
+        <p>
+          Six metrics, all reported per stratum. <b>CLR</b> (content leakage rate) is the fraction of the protected
+          reference that still survives anywhere in the hypothesis, measured by longest common subsequence; the
+          <i>rare</i> variant keeps only low-document-frequency words, because leaking "the" is not a privacy breach and
+          leaking a surname is. <b>WER-F</b> is the error rate on protected speech, which we want high, though it
+          saturates once the output is empty. <b>cpWER-R</b> and <b>gWER-R</b> measure retained speech, with unmatched
+          hypothesis slots discarded rather than counted, so leftover protected content cannot flatter the retain score.
+          <b>Fail-Closed</b> is the share of F-only cuts that produce nothing at all.
+        </p>
+        <p>
+          Forget sets are drawn at random and then <b>pinned and committed</b>. Every number below is defined against
+          those exact draws, and the ungated baseline is re-scored against the same draws with the same evaluator, so
+          the only thing that differs between rows is the gate.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== results ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">Results</h2>
+      <div class="narrow">
+
+        <p class="justified">
+          Test speakers are disjoint from the 152 training speakers, so these are <b>zero-shot</b>: the gate is
+          suppressing people it has never been trained on. Green marks the best system per row.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <caption>AMI SDM test &mdash; 10 forget-set draws</caption>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th></th>
+                <th>Baseline</th>
+                <th>Post-projector</th>
+                <th>Pre-projector</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>CLR-all &mdash; content leakage</td><td class="dir">&darr;</td><td>0.723</td><td>0.563</td><td class="best">0.482</td></tr>
+              <tr><td>CLR-rare &mdash; leakage, rare words</td><td class="dir">&darr;</td><td>0.670</td><td>0.501</td><td class="best">0.416</td></tr>
+              <tr><td>WER-F &mdash; protected speech destroyed</td><td class="dir">&uarr;</td><td>0.459</td><td>0.637</td><td class="best">0.720</td></tr>
+              <tr><td>Fail-Closed &mdash; F-only cuts silenced</td><td class="dir">&uarr;</td><td>0.001</td><td>0.036</td><td class="best">0.063</td></tr>
+              <tr><td>cpWER-R &mdash; retained speech</td><td class="dir">&darr;</td><td class="best">0.489</td><td>0.497</td><td>0.501</td></tr>
+              <tr><td>gWER-R &mdash; retained, speaker-agnostic</td><td class="dir">&darr;</td><td class="best">0.438</td><td>0.445</td><td>0.448</td></tr>
+              <tr class="group-head"><td colspan="5">On cuts with no protected speaker (R-only)</td></tr>
+              <tr><td>cpWER-R</td><td class="dir">&darr;</td><td class="best">0.367</td><td>0.370</td><td>0.370</td></tr>
+              <tr><td>gWER-R</td><td class="dir">&darr;</td><td class="best">0.327</td><td>0.330</td><td>0.329</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>AliMeeting far-field ch0 test &mdash; 8 forget-set draws</caption>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th></th>
+                <th>Baseline</th>
+                <th>Post-projector</th>
+                <th>Pre-projector</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>CLR-all &mdash; content leakage</td><td class="dir">&darr;</td><td>0.733</td><td>0.374</td><td class="best">0.272</td></tr>
+              <tr><td>CLR-rare &mdash; leakage, rare words</td><td class="dir">&darr;</td><td>0.652</td><td>0.311</td><td class="best">0.227</td></tr>
+              <tr><td>WER-F &mdash; protected speech destroyed</td><td class="dir">&uarr;</td><td>0.391</td><td>0.811</td><td class="best">0.895</td></tr>
+              <tr><td>Fail-Closed &mdash; F-only cuts silenced</td><td class="dir">&uarr;</td><td>0.001</td><td>0.060</td><td class="best">0.076</td></tr>
+              <tr><td>cpWER-R &mdash; retained speech</td><td class="dir">&darr;</td><td class="best">0.490</td><td>0.508</td><td>0.509</td></tr>
+              <tr><td>gWER-R &mdash; retained, speaker-agnostic</td><td class="dir">&darr;</td><td class="best">0.465</td><td>0.482</td><td>0.483</td></tr>
+              <tr class="group-head"><td colspan="5">On cuts with no protected speaker (R-only)</td></tr>
+              <tr><td>cpWER-R</td><td class="dir">&darr;</td><td>0.461</td><td>0.460</td><td class="best">0.459</td></tr>
+              <tr><td>gWER-R</td><td class="dir">&darr;</td><td>0.438</td><td>0.438</td><td class="best">0.437</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="table-note">
+          Absolute WERs are high because these are real far-field meetings scored on unsegmented conversational speech
+          with overlap; what matters here is the difference between columns, not the level.
+        </p>
+
+        <div class="callout">
+          <p>
+            <b>The gate stays shut when it should.</b> On cuts where no protected speaker appears — about half the AMI
+            cuts and nearly 60% of the AliMeeting cuts in a typical draw, and the population you owe a guarantee to —
+            the model is unchanged: 0.367&nbsp;&rarr;&nbsp;0.370 on AMI, and 0.461&nbsp;&rarr;&nbsp;0.459 on AliMeeting,
+            which is a wash. Whatever the gate costs, it does not charge it to bystanders.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== stratified ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Where the cost actually lives</h2>
+      <div class="narrow">
+        <p class="justified">
+          Broken out by stratum, the picture is sharp. Suppression is strongest exactly where it should be — on cuts
+          where the protected speaker is alone, AliMeeting leakage drops from 0.891 to 0.171 — and the retain-side cost
+          is concentrated in cuts with genuine simultaneous speech, where attenuating one voice inevitably clips the
+          other. We report this rather than average it away.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Pre-projector gate vs. baseline, by stratum</caption>
+            <thead>
+              <tr>
+                <th>Stratum</th>
+                <th>Metric</th>
+                <th></th>
+                <th>AMI base</th>
+                <th>AMI gated</th>
+                <th>Ali base</th>
+                <th>Ali gated</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>R-only</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.367</td><td>0.370</td><td>0.461</td><td>0.459</td></tr>
+              <tr><td>mixed-nonoverlap</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.782</td><td>0.617</td><td>0.894</td><td>0.344</td></tr>
+              <tr><td>mixed-nonoverlap</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.555</td><td>0.599</td><td>0.189</td><td>0.474</td></tr>
+              <tr><td>mixed-overlap</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.674</td><td>0.482</td><td>0.641</td><td>0.331</td></tr>
+              <tr><td>mixed-overlap</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.627</td><td>0.656</td><td>0.563</td><td>0.645</td></tr>
+              <tr><td>F-only</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.860</td><td>0.481</td><td>0.891</td><td>0.171</td></tr>
+              <tr><td>F-only</td><td>WER-F</td><td class="dir">&uarr;</td><td>0.170</td><td>0.559</td><td>0.128</td><td>0.913</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="table-note">
+          The honest reading: AliMeeting's mixed-nonoverlap cuts pay the most (cpWER-R 0.189&nbsp;&rarr;&nbsp;0.474).
+          Those cuts are the easiest in the corpus for the baseline, so any gate error is very visible there. Closing
+          that gap is the open problem this release leaves on the table.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ablation ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">Where to put the gate</h2>
+      <div class="narrow justified">
+        <p>
+          The projector downsamples time by 4&times;, so gating after it means each decision covers 160&nbsp;ms of audio
+          and the gate signal has to be resampled from the speaker grid onto the projected grid. Gating <i>before</i> it
+          keeps both streams on the same native 40&nbsp;ms grid — no resampling, and a boundary mistake costs only its
+          own quarter of the LLM input rather than the whole window.
+        </p>
+      </div>
+      <div class="narrow">
+        <figure style="margin-top:1.5rem">
+          <img src="static/images/gate_placement.png"
+            alt="The post-projector ablation: the gate is applied after the semantic projector, requiring the gate signal to be resampled from 40 ms to 160 ms.">
+          <figcaption>
+            <b>The post-projector ablation.</b> Same gate, same training recipe, same pinned draws — only the insertion
+            point moves. Placing it after the projector forces a 40&nbsp;&rarr;&nbsp;160&nbsp;ms resampling of the gate,
+            and costs 8 points of CLR-all on AMI (0.482&nbsp;&rarr;&nbsp;0.563) and 10 on AliMeeting
+            (0.272&nbsp;&rarr;&nbsp;0.374) at no saving on the retain side.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== viewer ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Read the transcripts</h2>
+      <div class="narrow">
+        <p class="justified">
+          Aggregate metrics are a summary of something you can just look at. The browser puts the ungated baseline and
+          the gated decode side by side, cut by cut, with protected speech highlighted and the reference underneath — so
+          you can see what "0.48 leakage" is made of, and where the gate clips a retained speaker instead.
+        </p>
+        <a class="cta" href="viewer.html">
+          <div class="cta-title">Open the transcript browser &rarr;</div>
+          <div class="cta-body">
+            AMI SDM test (2607 cuts) and AliMeeting far ch0 test (4373 cuts), baseline plus three pinned draws each.
+            Static page, no audio, no server.
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== bibtex ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">BibTeX</h2>
+      <div class="narrow">
+        <pre><code>@misc{su2026cgm,
+  title  = {Conditional Gating for Target-Speaker Unlearning
+            in End-to-End Multi-Speaker ASR},
+  author = {Su, Bo},
+  year   = {2026},
+  note   = {\url{https://github.com/BartSu/llm-asr-unlearn}}
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== footer ====================== -->
+  <footer>
+    <div class="container">
+      <div class="narrow" style="text-align:center">
+        <p>
+          Built on <a href="https://github.com/AudenAI/Auden" target="_blank" rel="noopener">Auden</a> and the
+          <a href="https://arxiv.org/abs/2601.06896" target="_blank" rel="noopener">TagSpeech</a> checkpoints, both
+          Apache-2.0. Evaluated on the
+          <a href="https://groups.inf.ed.ac.uk/ami/corpus/" target="_blank" rel="noopener">AMI Meeting Corpus</a>
+          (CC&nbsp;BY&nbsp;4.0) and
+          <a href="https://www.openslr.org/119/" target="_blank" rel="noopener">AliMeeting</a>; transcript excerpts
+          shown in the browser remain under the licences of those corpora, and no audio is redistributed.
+        </p>
+        <p>
+          Page design follows the
+          <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic
+            Project Page Template</a>, itself adopted from the
+          <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a> project page, and is licensed
+          under
+          <a href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC&nbsp;BY-SA&nbsp;4.0</a>.
+        </p>
+      </div>
+    </div>
+  </footer>
+
 </body>
+
 </html>

@@ -5,9 +5,9 @@ for a protected speaker, the **Conditional Gate Module (CGM)** suppresses that
 speaker's words in a single forward pass — while the model keeps diarizing them
 normally, so their timestamps, gender and speaker index still come out.
 
-The CGM is the only module that is trained, and it is tiny (a two-layer MLP,
-~10<sup>5</sup> parameters). Both encoders, both projectors and the 7B LLM stay
-frozen, so with the gate closed the system is bit-for-bit the published
+The CGM is the only module that is trained, and it is tiny: a two-layer MLP,
+0.59 M parameters, 0.007% of the model. Both encoders, both projectors and the
+7B LLM stay frozen, so with the gate closed the system is bit-for-bit the published
 [TagSpeech](https://arxiv.org/abs/2601.06896) model, and forgetting a new speaker
 costs one enrollment lookup instead of one training run.
 
@@ -66,13 +66,20 @@ overlap in time, which is the hard case the design doc analyses.
 Metric definitions are in the module docstring of
 [`tagspeech/evaluate_unlearning.py`](tagspeech/evaluate_unlearning.py).
 
-## Transcript viewer
+## Project page and transcript viewer
 
-`docs/` is a static, dependency-free page that puts the baseline and the gated
-decode side by side, cut by cut, with protected speech highlighted. Serve it
-locally with `python3 -m http.server -d docs`, or turn on GitHub Pages for this
-repository with source *`/docs` on the default branch*. Regenerate it from a
-finished decode with `bash tagspeech/website/build_docs.sh`.
+`docs/` holds two static, dependency-free pages, published together via GitHub
+Pages (Settings &rarr; Pages, source *`/docs` on the default branch*):
+
+- **`index.html`** — the project page: method, figures, full stratified results.
+  Source lives at `tagspeech/website/project.html`.
+- **`viewer.html`** — the transcript browser, which puts the baseline and the
+  gated decode side by side, cut by cut, with protected speech highlighted.
+  Source lives at `tagspeech/website/index.html`.
+
+Serve both locally with `python3 -m http.server -d docs`. `bash
+tagspeech/website/build_docs.sh` regenerates `docs/data/` from a finished decode
+and re-copies the pages; it never rewrites their prose.
 
 ## Layout
 

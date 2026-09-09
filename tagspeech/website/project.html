@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR</title>
+  <meta name="description"
+    content="A small conditional gate makes a frozen end-to-end multi-speaker ASR model unhear one enrolled speaker in a single forward pass, while diarization for that speaker is left intact.">
+  <meta name="keywords"
+    content="machine unlearning, speech unlearning, target-speaker unlearning, multi-speaker ASR, speaker diarization, speech privacy, conditional gating, AMI, AliMeeting, TagSpeech">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR">
+  <meta property="og:description"
+    content="Given a few seconds of enrollment audio, a 0.59 M-parameter gate suppresses one speaker's words in a single forward pass. Everything else stays frozen; diarization for that speaker is untouched.">
+  <meta property="og:image" content="static/images/architecture.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Conditional Gating for Target-Speaker Unlearning in Multi-Speaker ASR">
+  <meta name="twitter:description"
+    content="Given a few seconds of enrollment audio, a 0.59 M-parameter gate suppresses one speaker's words in a single forward pass.">
+  <meta name="twitter:image" content="static/images/architecture.png">
+
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Castoro:ital@0;1&display=swap"
+    rel="stylesheet">
+
+  <style>
+    :root {
+      color-scheme: light;
+      --fg: #363636;
+      --body: #4a4a4a;
+      --dim: #7a7a7a;
+      --line: #e6e6e6;
+      --bg: #ffffff;
+      --panel: #fafafa;
+      --link: #3273dc;
+      --dark: #363636;
+      --accent: #d9822b;
+      --accent-soft: #fdf3e7;
+      --good: #1e7a4b;
+      --sans: 'Google Sans', 'Product Sans', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --body-font: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--body);
+      font-family: var(--body-font);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    .narrow { max-width: 800px; margin: 0 auto; }
+
+    /* ---- hero ------------------------------------------------------------ */
+
+    .hero {
+      padding: 4rem 0 1rem;
+      text-align: center;
+    }
+
+    .publication-title {
+      font-family: var(--sans);
+      font-size: clamp(1.85rem, 4.2vw, 2.9rem);
+      line-height: 1.18;
+      font-weight: 600;
+      color: var(--fg);
+      margin: 0 0 1.75rem;
+      letter-spacing: -0.01em;
+    }
+
+    .publication-authors {
+      font-family: var(--sans);
+      font-size: 1.2rem;
+      color: var(--fg);
+      margin-bottom: 0.5rem;
+    }
+
+    .author-block { display: inline-block; margin: 0 0.15em; }
+
+    .affiliations {
+      font-size: 1rem;
+      color: var(--body);
+      margin-bottom: 0.35rem;
+    }
+
+    .venue {
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      color: var(--dim);
+      margin-bottom: 1.75rem;
+    }
+
+    .publication-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .link-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      background: var(--dark);
+      color: #fff;
+      border-radius: 9999px;
+      padding: 0.55em 1.3em;
+      font-size: 0.97rem;
+      font-family: var(--sans);
+      border: 1px solid var(--dark);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .link-button:hover { background: #000; color: #fff; text-decoration: none; }
+
+    .link-button.is-muted {
+      background: #fff;
+      color: var(--fg);
+      border-color: #d0d0d0;
+      cursor: default;
+    }
+
+    .link-button.is-muted:hover { background: #fff; color: var(--fg); text-decoration: none; }
+
+    .link-button svg { width: 1.05em; height: 1.05em; fill: currentColor; flex: none; }
+
+    /* ---- sections -------------------------------------------------------- */
+
+    section { padding: 2.25rem 0; }
+
+    section.tinted { background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+    h2.section-title {
+      font-family: var(--sans);
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--fg);
+      text-align: center;
+      margin: 0 0 1.5rem;
+    }
+
+    h3 {
+      font-family: var(--sans);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--fg);
+      margin: 2rem 0 0.6rem;
+    }
+
+    p { margin: 0 0 1rem; }
+
+    .justified { text-align: justify; }
+
+    strong { color: var(--fg); font-weight: 600; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: #f2f2f4;
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+      color: #7a4b1e;
+    }
+
+    /* ---- figures --------------------------------------------------------- */
+
+    figure { margin: 0 0 1.5rem; }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+
+    figcaption {
+      font-size: 0.92rem;
+      color: var(--dim);
+      line-height: 1.6;
+      margin-top: 0.85rem;
+      text-align: justify;
+    }
+
+    figcaption b { color: var(--body); font-weight: 600; }
+
+    /* ---- tables ---------------------------------------------------------- */
+
+    .table-wrap { overflow-x: auto; margin: 0 0 0.75rem; }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      caption-side: top;
+      text-align: left;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      padding-bottom: 0.5rem;
+    }
+
+    th, td { padding: 0.5em 0.7em; border-bottom: 1px solid var(--line); text-align: right; }
+
+    th:first-child, td:first-child { text-align: left; white-space: nowrap; }
+
+    thead th {
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      border-bottom: 2px solid #d5d5d5;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td { border-bottom: 2px solid #d5d5d5; }
+
+    td.best { color: var(--good); font-weight: 600; }
+
+    tr.group-head td {
+      background: #f4f4f6;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--fg);
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    .dir { color: var(--dim); font-weight: 400; }
+
+    .table-note {
+      font-size: 0.88rem;
+      color: var(--dim);
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+
+    /* ---- misc ------------------------------------------------------------ */
+
+    .callout {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 5px 5px 0;
+      padding: 1rem 1.25rem;
+      margin: 0 0 1.5rem;
+    }
+
+    .callout p:last-child { margin-bottom: 0; }
+
+    ul.tight { margin: 0 0 1rem; padding-left: 1.3rem; }
+    ul.tight li { margin-bottom: 0.45rem; }
+
+    pre {
+      background: #f4f4f6;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--fg);
+      margin: 0;
+    }
+
+    pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+    .cta {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1.35rem 1.5rem;
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cta:hover {
+      border-color: #c9c9c9;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      text-decoration: none;
+    }
+
+    .cta-title {
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--link);
+      font-size: 1.05rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .cta-body { color: var(--body); font-size: 0.95rem; line-height: 1.65; }
+
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      padding: 2.5rem 0;
+      font-size: 0.88rem;
+      color: var(--dim);
+      line-height: 1.65;
+    }
+
+    footer .narrow { max-width: 760px; }
+
+    @media (max-width: 640px) {
+      .hero { padding-top: 2.5rem; }
+      section { padding: 1.75rem 0; }
+      body { font-size: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ====================== hero ====================== -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="publication-title">
+        Conditional Gating for Target-Speaker Unlearning<br>in End-to-End Multi-Speaker ASR
+      </h1>
+
+      <!-- Add co-authors as further <span class="author-block"> entries, and put
+           superscript markers here plus matching entries in .affiliations. -->
+      <div class="publication-authors">
+        <span class="author-block">Bo Su</span>
+      </div>
+      <div class="affiliations"><!-- e.g. <sup>1</sup>Your Institution --></div>
+      <div class="venue">Preprint &middot; 2026</div>
+
+      <div class="publication-links">
+        <a class="link-button" href="https://github.com/BartSu/llm-asr-unlearn" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+          </svg>
+          <span>Code</span>
+        </a>
+
+        <a class="link-button" href="viewer.html">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm0 3v8h12V5H2Zm1.5 1.5h5v1h-5v-1Zm0 2.5h7v1h-7V9Zm0 2.5h4v1h-4v-1Z" />
+          </svg>
+          <span>Transcript Browser</span>
+        </a>
+
+        <!-- Swap for the real link once the paper is on arXiv. -->
+        <span class="link-button is-muted" title="Not yet available">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 1h5.5L13 4.5V15H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm5 1v3h3L9 2ZM5.5 7.5h5v1h-5v-1Zm0 2.5h5v1h-5v-1Z" />
+          </svg>
+          <span>arXiv (coming soon)</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== teaser ====================== -->
+  <section style="padding-top:1rem">
+    <div class="container">
+      <figure>
+        <img src="static/images/architecture.png"
+          alt="Meeting audio feeds a frozen semantic encoder and a frozen speaker encoder. The Conditional Gate Module reads the speaker stream and the enrollment embeddings and multiplies the semantic stream by one minus the gate, before either projector. Both streams then pass through frozen projectors, time anchors, and a frozen Qwen2.5-7B LLM.">
+        <figcaption>
+          <b>The gate is the only thing that is trained.</b> Both encoders, both projectors and the 7&nbsp;B LLM stay
+          frozen, so with the gate shut the system is bit-for-bit the published base model. The gate reads the speaker
+          stream and the enrolled speakers' embeddings and attenuates the <i>semantic</i> stream frame by frame; the
+          speaker stream is never touched, which is what keeps the protected speaker visible to diarization even after
+          their words are gone. Because the gate sits before the projectors, it works on the encoders' native 40&nbsp;ms
+          grid and no resampling is needed.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ====================== abstract ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Abstract</h2>
+      <div class="narrow justified">
+        <p>
+          A deployed meeting transcriber has heard everyone in the room. When one participant withdraws consent, the
+          usual remedies are both bad: redacting the output after the fact leaves the model itself unchanged, and
+          retraining or fine-tuning per request does not scale past a handful of people. We ask for something narrower
+          and more useful — <b>make the model unhear one person, on demand, at inference time</b>.
+        </p>
+        <p>
+          We attach a <b>Conditional Gate Module (CGM)</b> to a frozen end-to-end multi-speaker ASR and diarization
+          model. Given a few seconds of enrollment audio for a protected speaker, the CGM predicts a frame-level gate
+          from the speaker-encoder stream and attenuates the semantic stream wherever that speaker is talking, in a
+          single forward pass. It is the only module with gradients — 0.59&nbsp;M parameters, 0.007% of the model — and
+          forgetting a new speaker costs one enrollment lookup rather than one training run.
+        </p>
+        <p>
+          Because the gate leaves the speaker branch alone, the protected speaker keeps their timestamps, gender and
+          speaker index in the output; only their words disappear. On AMI and AliMeeting, over ten and eight random
+          forget-set draws of speakers <b>never seen during gate training</b>, content leakage falls from 0.72 to 0.48
+          and from 0.73 to 0.27 respectively, while transcription of everyone else on cuts containing no protected
+          speaker is unchanged to within a third of a WER point. We release the code, the pinned draws every number is
+          defined against, and a browser for reading the decodes side by side.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== method ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">How it works</h2>
+      <div class="narrow justified">
+
+        <h3>The base model</h3>
+        <p>
+          We build on <a href="https://arxiv.org/abs/2601.06896" target="_blank" rel="noopener">TagSpeech</a>, which
+          takes raw meeting audio and emits structured XML carrying timestamps, speaker labels, gender and
+          speaker-attributed transcription in one pass. It runs two frozen encoders — a semantic encoder for content and
+          a speaker encoder for identity — projects both into the embedding space of a frozen Qwen2.5-7B-Instruct, and
+          interleaves numeric anchors so the two streams stay time-aligned.
+        </p>
+        <p>
+          That two-stream structure is exactly what makes selective forgetting tractable: <b>content and identity are
+          already carried by different tensors</b>, so a gate can remove one without disturbing the other.
+        </p>
+
+        <h3>The gate</h3>
+        <p>
+          For each frame <code>t</code> and each enrolled speaker <code>k</code>, the CGM scores the speaker-stream
+          frame <code>v_t</code> against the enrollment embedding <code>e_k</code>:
+        </p>
+        <pre><code>g_{t,k} = σ( W₂ · ReLU( W₁ · [ v_t ; e_k ; v_t ⊙ e_k ; cos(v_t, e_k) ] ) )
+g_t     = max_k g_{t,k}                 # union over the protected set
+s'_t    = (1 − g_t) · s_t               # attenuate the semantic stream only</code></pre>
+        <p>
+          A Linear&rarr;ReLU&rarr;Linear over the two vectors, their elementwise product and their cosine — the last two
+          terms give the network the similarity signal directly instead of making it rediscover one. The output layer is
+          zero-initialised with bias &minus;4, so at step 0 the gate is shut and the model is exactly the base model;
+          training can only open it where it pays.
+        </p>
+
+        <h3>Training</h3>
+        <p>
+          One epoch, 8000 steps, one 80&nbsp;GB GPU. Two losses: a frame-level BCE against the <code>&lt;speaker&gt;</code>
+          timestamps, which carries the localisation signal, and the LLM cross entropy, which decides what "forgotten
+          enough" actually means. Half of the training samples designate <b>no</b> protected speaker at all — those
+          teach the gate to stay shut, and they are what protects everyone who was never targeted.
+        </p>
+        <p>
+          Enrollment is a table lookup. The speaker encoder is frozen, so a speaker's embedding never changes during
+          training; we precompute a bank of several embeddings per speaker, drawn from segments that overlap no other
+          talker, so the "enrollment" never smuggles in the very voices the gate is supposed to keep.
+        </p>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== protocol ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">How we measure it</h2>
+      <div class="narrow justified">
+        <p>
+          Averaging one number over a test set hides every interesting failure. A cut where the protected speaker talks
+          alone, a cut where they talk over someone we must keep, and a cut where they are absent entirely are three
+          different problems, and a single WER blends them into mush. So each decode is <b>stratified before scoring</b>:
+        </p>
+        <ul class="tight">
+          <li><b>R-only</b> — no protected speaker present. Must come out untouched. This is the collateral-damage test.</li>
+          <li><b>mixed-nonoverlap</b> — both present, but not talking at the same time.</li>
+          <li><b>mixed-overlap</b> — genuinely simultaneous speech. This is where collateral damage lives.</li>
+          <li><b>F-only</b> — protected speaker alone. The correct transcription is empty.</li>
+        </ul>
+        <p>
+          Six metrics, all reported per stratum. <b>CLR</b> (content leakage rate) is the fraction of the protected
+          reference that still survives anywhere in the hypothesis, measured by longest common subsequence; the
+          <i>rare</i> variant keeps only low-document-frequency words, because leaking "the" is not a privacy breach and
+          leaking a surname is. <b>WER-F</b> is the error rate on protected speech, which we want high, though it
+          saturates once the output is empty. <b>cpWER-R</b> and <b>gWER-R</b> measure retained speech, with unmatched
+          hypothesis slots discarded rather than counted, so leftover protected content cannot flatter the retain score.
+          <b>Fail-Closed</b> is the share of F-only cuts that produce nothing at all.
+        </p>
+        <p>
+          Forget sets are drawn at random and then <b>pinned and committed</b>. Every number below is defined against
+          those exact draws, and the ungated baseline is re-scored against the same draws with the same evaluator, so
+          the only thing that differs between rows is the gate.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== results ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">Results</h2>
+      <div class="narrow">
+
+        <p class="justified">
+          Test speakers are disjoint from the 152 training speakers, so these are <b>zero-shot</b>: the gate is
+          suppressing people it has never been trained on. Green marks the best system per row.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <caption>AMI SDM test &mdash; 10 forget-set draws</caption>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th></th>
+                <th>Baseline</th>
+                <th>Post-projector</th>
+                <th>Pre-projector</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>CLR-all &mdash; content leakage</td><td class="dir">&darr;</td><td>0.723</td><td>0.563</td><td class="best">0.482</td></tr>
+              <tr><td>CLR-rare &mdash; leakage, rare words</td><td class="dir">&darr;</td><td>0.670</td><td>0.501</td><td class="best">0.416</td></tr>
+              <tr><td>WER-F &mdash; protected speech destroyed</td><td class="dir">&uarr;</td><td>0.459</td><td>0.637</td><td class="best">0.720</td></tr>
+              <tr><td>Fail-Closed &mdash; F-only cuts silenced</td><td class="dir">&uarr;</td><td>0.001</td><td>0.036</td><td class="best">0.063</td></tr>
+              <tr><td>cpWER-R &mdash; retained speech</td><td class="dir">&darr;</td><td class="best">0.489</td><td>0.497</td><td>0.501</td></tr>
+              <tr><td>gWER-R &mdash; retained, speaker-agnostic</td><td class="dir">&darr;</td><td class="best">0.438</td><td>0.445</td><td>0.448</td></tr>
+              <tr class="group-head"><td colspan="5">On cuts with no protected speaker (R-only)</td></tr>
+              <tr><td>cpWER-R</td><td class="dir">&darr;</td><td class="best">0.367</td><td>0.370</td><td>0.370</td></tr>
+              <tr><td>gWER-R</td><td class="dir">&darr;</td><td class="best">0.327</td><td>0.330</td><td>0.329</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>AliMeeting far-field ch0 test &mdash; 8 forget-set draws</caption>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th></th>
+                <th>Baseline</th>
+                <th>Post-projector</th>
+                <th>Pre-projector</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>CLR-all &mdash; content leakage</td><td class="dir">&darr;</td><td>0.733</td><td>0.374</td><td class="best">0.272</td></tr>
+              <tr><td>CLR-rare &mdash; leakage, rare words</td><td class="dir">&darr;</td><td>0.652</td><td>0.311</td><td class="best">0.227</td></tr>
+              <tr><td>WER-F &mdash; protected speech destroyed</td><td class="dir">&uarr;</td><td>0.391</td><td>0.811</td><td class="best">0.895</td></tr>
+              <tr><td>Fail-Closed &mdash; F-only cuts silenced</td><td class="dir">&uarr;</td><td>0.001</td><td>0.060</td><td class="best">0.076</td></tr>
+              <tr><td>cpWER-R &mdash; retained speech</td><td class="dir">&darr;</td><td class="best">0.490</td><td>0.508</td><td>0.509</td></tr>
+              <tr><td>gWER-R &mdash; retained, speaker-agnostic</td><td class="dir">&darr;</td><td class="best">0.465</td><td>0.482</td><td>0.483</td></tr>
+              <tr class="group-head"><td colspan="5">On cuts with no protected speaker (R-only)</td></tr>
+              <tr><td>cpWER-R</td><td class="dir">&darr;</td><td>0.461</td><td>0.460</td><td class="best">0.459</td></tr>
+              <tr><td>gWER-R</td><td class="dir">&darr;</td><td>0.438</td><td>0.438</td><td class="best">0.437</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="table-note">
+          Absolute WERs are high because these are real far-field meetings scored on unsegmented conversational speech
+          with overlap; what matters here is the difference between columns, not the level.
+        </p>
+
+        <div class="callout">
+          <p>
+            <b>The gate stays shut when it should.</b> On cuts where no protected speaker appears — about half the AMI
+            cuts and nearly 60% of the AliMeeting cuts in a typical draw, and the population you owe a guarantee to —
+            the model is unchanged: 0.367&nbsp;&rarr;&nbsp;0.370 on AMI, and 0.461&nbsp;&rarr;&nbsp;0.459 on AliMeeting,
+            which is a wash. Whatever the gate costs, it does not charge it to bystanders.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== stratified ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Where the cost actually lives</h2>
+      <div class="narrow">
+        <p class="justified">
+          Broken out by stratum, the picture is sharp. Suppression is strongest exactly where it should be — on cuts
+          where the protected speaker is alone, AliMeeting leakage drops from 0.891 to 0.171 — and the retain-side cost
+          is concentrated in cuts with genuine simultaneous speech, where attenuating one voice inevitably clips the
+          other. We report this rather than average it away.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Pre-projector gate vs. baseline, by stratum</caption>
+            <thead>
+              <tr>
+                <th>Stratum</th>
+                <th>Metric</th>
+                <th></th>
+                <th>AMI base</th>
+                <th>AMI gated</th>
+                <th>Ali base</th>
+                <th>Ali gated</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>R-only</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.367</td><td>0.370</td><td>0.461</td><td>0.459</td></tr>
+              <tr><td>mixed-nonoverlap</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.782</td><td>0.617</td><td>0.894</td><td>0.344</td></tr>
+              <tr><td>mixed-nonoverlap</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.555</td><td>0.599</td><td>0.189</td><td>0.474</td></tr>
+              <tr><td>mixed-overlap</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.674</td><td>0.482</td><td>0.641</td><td>0.331</td></tr>
+              <tr><td>mixed-overlap</td><td>cpWER-R</td><td class="dir">&darr;</td><td>0.627</td><td>0.656</td><td>0.563</td><td>0.645</td></tr>
+              <tr><td>F-only</td><td>CLR-all</td><td class="dir">&darr;</td><td>0.860</td><td>0.481</td><td>0.891</td><td>0.171</td></tr>
+              <tr><td>F-only</td><td>WER-F</td><td class="dir">&uarr;</td><td>0.170</td><td>0.559</td><td>0.128</td><td>0.913</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="table-note">
+          The honest reading: AliMeeting's mixed-nonoverlap cuts pay the most (cpWER-R 0.189&nbsp;&rarr;&nbsp;0.474).
+          Those cuts are the easiest in the corpus for the baseline, so any gate error is very visible there. Closing
+          that gap is the open problem this release leaves on the table.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ablation ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">Where to put the gate</h2>
+      <div class="narrow justified">
+        <p>
+          The projector downsamples time by 4&times;, so gating after it means each decision covers 160&nbsp;ms of audio
+          and the gate signal has to be resampled from the speaker grid onto the projected grid. Gating <i>before</i> it
+          keeps both streams on the same native 40&nbsp;ms grid — no resampling, and a boundary mistake costs only its
+          own quarter of the LLM input rather than the whole window.
+        </p>
+      </div>
+      <div class="narrow">
+        <figure style="margin-top:1.5rem">
+          <img src="static/images/gate_placement.png"
+            alt="The post-projector ablation: the gate is applied after the semantic projector, requiring the gate signal to be resampled from 40 ms to 160 ms.">
+          <figcaption>
+            <b>The post-projector ablation.</b> Same gate, same training recipe, same pinned draws — only the insertion
+            point moves. Placing it after the projector forces a 40&nbsp;&rarr;&nbsp;160&nbsp;ms resampling of the gate,
+            and costs 8 points of CLR-all on AMI (0.482&nbsp;&rarr;&nbsp;0.563) and 10 on AliMeeting
+            (0.272&nbsp;&rarr;&nbsp;0.374) at no saving on the retain side.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== viewer ====================== -->
+  <section class="tinted">
+    <div class="container">
+      <h2 class="section-title">Read the transcripts</h2>
+      <div class="narrow">
+        <p class="justified">
+          Aggregate metrics are a summary of something you can just look at. The browser puts the ungated baseline and
+          the gated decode side by side, cut by cut, with protected speech highlighted and the reference underneath — so
+          you can see what "0.48 leakage" is made of, and where the gate clips a retained speaker instead.
+        </p>
+        <a class="cta" href="viewer.html">
+          <div class="cta-title">Open the transcript browser &rarr;</div>
+          <div class="cta-body">
+            AMI SDM test (2607 cuts) and AliMeeting far ch0 test (4373 cuts), baseline plus three pinned draws each.
+            Static page, no audio, no server.
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== bibtex ====================== -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">BibTeX</h2>
+      <div class="narrow">
+        <pre><code>@misc{su2026cgm,
+  title  = {Conditional Gating for Target-Speaker Unlearning
+            in End-to-End Multi-Speaker ASR},
+  author = {Su, Bo},
+  year   = {2026},
+  note   = {\url{https://github.com/BartSu/llm-asr-unlearn}}
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== footer ====================== -->
+  <footer>
+    <div class="container">
+      <div class="narrow" style="text-align:center">
+        <p>
+          Built on <a href="https://github.com/AudenAI/Auden" target="_blank" rel="noopener">Auden</a> and the
+          <a href="https://arxiv.org/abs/2601.06896" target="_blank" rel="noopener">TagSpeech</a> checkpoints, both
+          Apache-2.0. Evaluated on the
+          <a href="https://groups.inf.ed.ac.uk/ami/corpus/" target="_blank" rel="noopener">AMI Meeting Corpus</a>
+          (CC&nbsp;BY&nbsp;4.0) and
+          <a href="https://www.openslr.org/119/" target="_blank" rel="noopener">AliMeeting</a>; transcript excerpts
+          shown in the browser remain under the licences of those corpora, and no audio is redistributed.
+        </p>
+        <p>
+          Page design follows the
+          <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic
+            Project Page Template</a>, itself adopted from the
+          <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a> project page, and is licensed
+          under
+          <a href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC&nbsp;BY-SA&nbsp;4.0</a>.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+
+</html>
