@@ -1,0 +1,202 @@
+{
+  "source": "manifest",
+  "input": "ami-sdm_test_multiASR.jsonl.gz",
+  "rule": {
+    "decode_filter": "0.5 <= duration <= 80.0, supervisions <= 9999",
+    "hash": "int(sha1(cut_id utf-8).hexdigest(), 16) % 100 < 36",
+    "min_opt_out_words": 100
+  },
+  "decodable_cuts": 2607,
+  "decodable_hours": 6.925,
+  "subset_cuts": 924,
+  "subset_hours": 2.501,
+  "cuts_per_meeting": {
+    "EN2002a": 65,
+    "EN2002b": 42,
+    "EN2002c": 52,
+    "EN2002d": 54,
+    "ES2004a": 30,
+    "ES2004b": 62,
+    "ES2004c": 62,
+    "ES2004d": 87,
+    "IS1009a": 20,
+    "IS1009b": 35,
+    "IS1009c": 38,
+    "IS1009d": 66,
+    "TS3003a": 43,
+    "TS3003b": 82,
+    "TS3003c": 81,
+    "TS3003d": 105
+  },
+  "opt_out_words_per_speaker_meeting": {
+    "EN2002a": {
+      "FEO070": 436,
+      "FEO072": 748,
+      "MEE071": 529,
+      "MEE073": 513
+    },
+    "EN2002b": {
+      "FEO070": 288,
+      "FEO072": 584,
+      "MEE071": 632,
+      "MEE073": 688
+    },
+    "EN2002c": {
+      "FEO072": 1004,
+      "MEE071": 1706,
+      "MEE073": 1167
+    },
+    "EN2002d": {
+      "FEO070": 267,
+      "FEO072": 748,
+      "MEE071": 522,
+      "MEE073": 1233
+    },
+    "ES2004a": {
+      "FEE013": 337,
+      "FEE016": 273,
+      "MEE014": 88,
+      "MEO015": 41
+    },
+    "ES2004b": {
+      "FEE013": 833,
+      "FEE016": 975,
+      "MEE014": 792,
+      "MEO015": 470
+    },
+    "ES2004c": {
+      "FEE013": 674,
+      "FEE016": 965,
+      "MEE014": 788,
+      "MEO015": 336
+    },
+    "ES2004d": {
+      "FEE013": 687,
+      "FEE016": 720,
+      "MEE014": 870,
+      "MEO015": 242
+    },
+    "IS1009a": {
+      "FIE088": 351,
+      "FIO084": 52,
+      "FIO087": 3,
+      "FIO089": 143
+    },
+    "IS1009b": {
+      "FIE088": 591,
+      "FIO084": 591,
+      "FIO087": 423,
+      "FIO089": 502
+    },
+    "IS1009c": {
+      "FIE088": 277,
+      "FIO084": 376,
+      "FIO087": 268,
+      "FIO089": 62
+    },
+    "IS1009d": {
+      "FIE088": 514,
+      "FIO084": 133,
+      "FIO087": 166,
+      "FIO089": 393
+    },
+    "TS3003a": {
+      "MTD0010ID": 20,
+      "MTD009PM": 729,
+      "MTD011UID": 22,
+      "MTD012ME": 138
+    },
+    "TS3003b": {
+      "MTD0010ID": 156,
+      "MTD009PM": 625,
+      "MTD011UID": 223,
+      "MTD012ME": 613
+    },
+    "TS3003c": {
+      "MTD0010ID": 134,
+      "MTD009PM": 763,
+      "MTD011UID": 426,
+      "MTD012ME": 408
+    },
+    "TS3003d": {
+      "MTD0010ID": 263,
+      "MTD009PM": 843,
+      "MTD011UID": 255,
+      "MTD012ME": 406
+    }
+  },
+  "series": {
+    "EN2002": {
+      "meetings": [
+        "EN2002a",
+        "EN2002b",
+        "EN2002c",
+        "EN2002d"
+      ],
+      "speakers": [
+        "FEO070",
+        "FEO072",
+        "MEE071",
+        "MEE073"
+      ],
+      "rotations_total": 24,
+      "rotations_valid": 18,
+      "best_min_words": 436,
+      "fallback_used": false
+    },
+    "ES2004": {
+      "meetings": [
+        "ES2004a",
+        "ES2004b",
+        "ES2004c",
+        "ES2004d"
+      ],
+      "speakers": [
+        "FEE013",
+        "FEE016",
+        "MEE014",
+        "MEO015"
+      ],
+      "rotations_total": 24,
+      "rotations_valid": 12,
+      "best_min_words": 337,
+      "fallback_used": false
+    },
+    "IS1009": {
+      "meetings": [
+        "IS1009a",
+        "IS1009b",
+        "IS1009c",
+        "IS1009d"
+      ],
+      "speakers": [
+        "FIE088",
+        "FIO084",
+        "FIO087",
+        "FIO089"
+      ],
+      "rotations_total": 24,
+      "rotations_valid": 10,
+      "best_min_words": 351,
+      "fallback_used": false
+    },
+    "TS3003": {
+      "meetings": [
+        "TS3003a",
+        "TS3003b",
+        "TS3003c",
+        "TS3003d"
+      ],
+      "speakers": [
+        "MTD0010ID",
+        "MTD009PM",
+        "MTD011UID",
+        "MTD012ME"
+      ],
+      "rotations_total": 24,
+      "rotations_valid": 12,
+      "best_min_words": 263,
+      "fallback_used": false
+    }
+  }
+}

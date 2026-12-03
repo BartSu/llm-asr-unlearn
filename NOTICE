@@ -63,8 +63,10 @@ Apache License above; they remain under the licences of the corpora themselves:
   - docs/data/alimeeting/: AliMeeting / M2MeT (https://www.openslr.org/119/),
     CC BY-SA 4.0
 
-docs/ is a results viewer only. Nothing under tagspeech/ or src/ reads it, and it
-contains test-set references and decodes, so it must not be shipped with, or
-used as input to, any training or evaluation built on this code.
+docs/ is a results viewer only. Nothing under tagspeech/ or src/ reads it, except
+that tagspeech/data_prep/ami/audit_eval_subset.py can cross-check the viewer's
+cut list when explicitly given --viewer-cuts (its normative input is the Lhotse
+test manifest). It contains test-set references and decodes, so it must not be
+shipped with, or used as input to, any training or evaluation built on this code.
 
 Neither corpus's audio is included in, or downloadable from, this repository.
