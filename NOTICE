@@ -21,7 +21,8 @@ This product includes or adapts components from the following projects:
 1) Auden (https://github.com/AudenAI/Auden)
    - License: Apache License 2.0
    - Copyright (c) 2025 AudenAI
-   - src/auden/ is vendored verbatim; this work changes nothing in it.
+   - src/auden/ is vendored verbatim from upstream commit
+     2f78687c446a946ff09e2ffd4335125b82baec32; this work changes nothing in it.
    - tagspeech/ extends Auden's examples/tagspeech recipe. Added by this work:
      cgm.py, cgm_trainer.py, evaluate_unlearning.py, compare_gates.py,
      make_gate_random_draws.py, summarize_gate_random.py, forget_speakers_demo.py,
@@ -54,11 +55,16 @@ Corpus data
 
 docs/data/ reproduces transcript excerpts from the AMI Meeting Corpus and from
 AliMeeting so that the published viewer can show decodes against their
-references. No audio is redistributed. These excerpts remain governed by the
-licences of the corpora themselves:
+references. No audio is redistributed. These excerpts are NOT covered by the
+Apache License above; they remain under the licences of the corpora themselves:
 
-  - AMI Meeting Corpus (https://groups.inf.ed.ac.uk/ami/corpus/), CC BY 4.0
-  - AliMeeting / M2MeT (https://www.openslr.org/119/), released by Alibaba
-    Group under its own terms for academic research
+  - docs/data/ami/: AMI Meeting Corpus
+    (https://groups.inf.ed.ac.uk/ami/corpus/), CC BY 4.0
+  - docs/data/alimeeting/: AliMeeting / M2MeT (https://www.openslr.org/119/),
+    CC BY-SA 4.0
+
+docs/ is a results viewer only. Nothing under tagspeech/ or src/ reads it, and it
+contains test-set references and decodes, so it must not be shipped with, or
+used as input to, any training or evaluation built on this code.
 
 Neither corpus's audio is included in, or downloadable from, this repository.

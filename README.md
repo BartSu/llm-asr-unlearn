@@ -11,6 +11,12 @@ The CGM is the only module that is trained, and it is tiny: a two-layer MLP,
 [TagSpeech](https://arxiv.org/abs/2601.06896) model, and forgetting a new speaker
 costs one enrollment lookup instead of one training run.
 
+Paper: [Inference-Time Target Speaker Unlearning in LLM-Based Automatic Speech
+Recognition](https://arxiv.org/abs/2609.30439) (Bo Su, Yueru Yan, Thai Le). The
+paper calls the module **ECG (Enrollment-Conditioned Gating)**; this code calls
+it CGM. They are the same module, and the paper's numbers are the
+`pre-projector` column below.
+
 ```
                        ┌── semantic encoder ──┐
  waveform ────────────▶│                      │──▶ CGM gate ──▶ projector ──┐
@@ -103,6 +109,7 @@ docs/             published transcript viewer (GitHub Pages)
 ```bash
 pip install -e .                  # installs the vendored auden package
 pip install meeteval scipy        # cpWER / DER, and Hungarian speaker matching
+# exact versions the released numbers were reproduced with: requirements-lock.txt
 cp env.example.sh env.sh          # then edit; see the comments in that file
 source env.sh
 ```
@@ -113,7 +120,10 @@ enrollment banks). The run scripts abort immediately if either is unset.
 
 **Data.** AMI and AliMeeting manifests come from the
 [Lhotse recipes](https://github.com/lhotse-speech/lhotse/tree/master/lhotse/recipes),
-trimmed to supervision groups. Expected file names are in
+trimmed to supervision groups. For AMI the exact download and preparation
+scripts are in [`tagspeech/data_prep/ami/`](tagspeech/data_prep/ami/)
+(`download_ami_sdm.sh <ami-root>` then `prepare_manifests.py <ami-root>`); the
+split is the official `full-corpus-asr` partition, so nothing about it is random. Expected file names are in
 `tagspeech/configs/*/data_configs/*.yaml`. Neither corpus is redistributed here;
 get them from their own sources under their own licences.
 
@@ -162,7 +172,10 @@ of this one. Checkpoints and decode outputs are not committed (~64 GB).
 ## Licence and attribution
 
 Apache-2.0, inherited from [Auden](https://github.com/AudenAI/Auden), whose
-toolbox is vendored under `src/auden/` and whose `examples/tagspeech` recipe this
-work extends. See [`NOTICE`](NOTICE) for the full attribution chain. The AMI and
-AliMeeting transcripts reproduced under `docs/data/` remain under the licences of
-their respective corpora.
+toolbox is vendored verbatim under `src/auden/` (upstream commit
+[`2f78687`](https://github.com/AudenAI/Auden/tree/2f78687c446a946ff09e2ffd4335125b82baec32))
+and whose `examples/tagspeech` recipe this work extends. See [`NOTICE`](NOTICE)
+for the full attribution chain. The transcript excerpts under `docs/data/` are
+not Apache-licensed: AMI is CC BY 4.0 and AliMeeting is CC BY-SA 4.0. `docs/` is
+a results viewer only and holds test-set references, so keep it out of anything
+that trains or evaluates on this code.
